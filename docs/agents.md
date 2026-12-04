@@ -33,9 +33,9 @@ composer require --dev llm/skills:1.15.0 "yii3/debug:^0.1"
 composer skills:show
 ```
 
-The `^0.1` constraint selects stable releases from `0.1.0` up to, but not including, `0.2.0`. Keeping the debugger
-under `require-dev` controls where it is installed; it does not mean Composer must select a development build. A
-stable Composer version does not make the 0.x API stable.
+The `^0.1` constraint selects stable releases from `0.1.0` up to, but not including, `0.2.0`. Keeping the debugger under
+`require-dev` controls where it is installed; it does not mean Composer must select a development build. A stable
+Composer version does not make the 0.x API stable.
 
 The package must contain this bundle and its `composer.json` must declare `extra.skills.source`. With `auto-sync`
 enabled, later installs and updates synchronize trusted bundles. If it is disabled, run `composer skills:update` after
@@ -68,9 +68,9 @@ This checkout's `.agents/skills/` and `.claude/skills/` entries link to the cano
 copy or link the complete `yii3-debug-integration` directory into the application's client skill directory.
 
 Open a fresh client session at the application root and verify discovery. Activate `$yii3-debug-integration` in Codex,
-`/yii3-debug-integration` in Claude Code, or ask OpenCode to load it through its skill tool. Package installation,
-skill synchronization, discovery, native activation, container resolution, and a successful debugger request are
-separate outcomes; report each one honestly.
+`/yii3-debug-integration` in Claude Code, or ask OpenCode to load it through its skill tool. Package installation, skill
+synchronization, discovery, native activation, container resolution, and a successful debugger request are separate
+outcomes; report each one honestly.
 
 Use a realistic acceptance task: inspect all HTTP runners, connect their groups and middleware intentionally, resolve
 the logger and decorated services, make an allowed HTML request, find it in History, inspect a known non-sensitive entry

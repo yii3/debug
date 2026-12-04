@@ -27,6 +27,7 @@ use function is_string;
 use function memory_get_peak_usage;
 use function microtime;
 use function number_format;
+use function parse_url;
 use function rawurlencode;
 use function str_contains;
 use function str_replace;
@@ -34,6 +35,8 @@ use function str_starts_with;
 use function strtolower;
 use function strtoupper;
 use function uniqid;
+
+use const PHP_URL_PATH;
 
 /**
  * Captures debug snapshots and injects the toolbar into eligible HTML responses.
@@ -447,8 +450,11 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
      * Starts the capture summary from the request alone, before any response exists.
      *
      * The application URI prefix is put back in front of a path that `Yiisoft\Yii\Middleware\Subfolder` stripped
-     * before this middleware ran, so History shows the URL the client requested. A path that already equals the prefix
-     * or lies under it is kept as received, so a prefix left over from an earlier request is never doubled.
+     * before this middleware ran, so History shows the URL the client requested. A path outside the prefix always gets
+     * it back. A path that equals the prefix or lies under it gets it back only when the path of the `REQUEST_URI`
+     * server parameter equals the prefix followed by that path, which tells an application route starting with the base
+     * apart from an unstripped path; otherwise it is kept as received, so a prefix left over from an earlier request is
+     * never doubled.
      *
      * @param ServerRequestInterface $request Request reaching the middleware.
      * @param string $tag Tag the capture is stored under.
@@ -465,9 +471,13 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     ): RequestSummary {
         $uri = $request->getUri();
         $path = $uri->getPath();
+        $prefixedPath = $uriPrefix . $path;
 
-        if ($path !== $uriPrefix && !str_starts_with($path, $uriPrefix . '/')) {
-            $uri = $uri->withPath($uriPrefix . $path);
+        if (
+            ($path !== $uriPrefix && !str_starts_with($path, $uriPrefix . '/'))
+            || self::requestTargetHasPath($request, $prefixedPath)
+        ) {
+            $uri = $uri->withPath($prefixedPath);
         }
 
         return RequestSummary::create($tag)
@@ -478,6 +488,26 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
                 time: $start,
                 ajax: strtolower($request->getHeaderLine('X-Requested-With')) === 'xmlhttprequest',
             );
+    }
+
+    /**
+     * Returns whether the request target the server received has exactly the given path.
+     *
+     * The target is read from the `REQUEST_URI` server parameter, which `withUri()` does not change, and its path is
+     * taken from the origin form (`/page?id=1`) or the absolute form (`https://example.test/page?id=1`). The target is
+     * client-controlled, so it is only compared, never stored.
+     *
+     * @param ServerRequestInterface $request Request reaching the middleware.
+     * @param string $path Path the request target is compared with.
+     *
+     * @return bool `true` when `REQUEST_URI` is a string whose path equals `$path`; `false` when it differs, is missing,
+     * is not a string, or has no readable path.
+     */
+    private static function requestTargetHasPath(ServerRequestInterface $request, string $path): bool
+    {
+        $target = $request->getServerParams()['REQUEST_URI'] ?? null;
+
+        return is_string($target) && parse_url($target, PHP_URL_PATH) === $path;
     }
 
     /**

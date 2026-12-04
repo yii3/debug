@@ -79,6 +79,61 @@ final class RequestCaptureMiddlewareProvider
     }
 
     /**
+     * @return iterable<string, array{string, string, mixed, string}>
+     */
+    public static function storedUrlsWithRequestTargets(): iterable
+    {
+        yield 'route under the base stripped by Subfolder' => [
+            '/api',
+            'https://example.test/api/page?id=1',
+            '/api/api/page?id=1',
+            'https://example.test/api/api/page?id=1',
+        ];
+        yield 'route equal to the base stripped by Subfolder' => [
+            '/api',
+            'https://example.test/api',
+            '/api/api',
+            'https://example.test/api/api',
+        ];
+        yield 'absolute-form target of a route under the base' => [
+            '/api',
+            'https://example.test/api/page?id=1',
+            'https://example.test/api/api/page?id=1',
+            'https://example.test/api/api/page?id=1',
+        ];
+        yield 'unstripped path with a left-over prefix' => [
+            '/api',
+            'https://example.test/api/page',
+            '/api/page',
+            'https://example.test/api/page',
+        ];
+        yield 'unstripped path equal to a left-over prefix' => [
+            '/api',
+            'https://example.test/api',
+            '/api',
+            'https://example.test/api',
+        ];
+        yield 'target without a readable path' => [
+            '/api',
+            'https://example.test/api/page',
+            'http://:80',
+            'https://example.test/api/page',
+        ];
+        yield 'target that is not a string' => [
+            '/api',
+            'https://example.test/api/page',
+            ['/api/api/page'],
+            'https://example.test/api/page',
+        ];
+        yield 'path stripped by Subfolder with the target present' => [
+            '/api',
+            'https://example.test/page?id=1',
+            '/api/page?id=1',
+            'https://example.test/api/page?id=1',
+        ];
+    }
+
+    /**
      * @return iterable<string, array{string, int, array<string, string>}>
      */
     public static function uninjectedResponses(): iterable

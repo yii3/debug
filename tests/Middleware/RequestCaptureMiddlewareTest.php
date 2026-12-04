@@ -1506,6 +1506,37 @@ final class RequestCaptureMiddlewareTest extends TestCase
         );
     }
 
+    #[DataProviderExternal(RequestCaptureMiddlewareProvider::class, 'storedUrlsWithRequestTargets')]
+    public function testProcessStoresTheUrlWithTheUriPrefixTheRequestTargetCarries(
+        string $uriPrefix,
+        string $url,
+        mixed $requestTarget,
+        string $expected,
+    ): void {
+        $store = MiddlewareFactory::store();
+
+        MiddlewareFactory::requestCapture(
+            $store,
+            urls: new DebugUrlGenerator('/debug', new UrlGeneratorStub($uriPrefix)),
+        )->process(
+            HelperFactory::createRequest(
+                'GET',
+                $url,
+                serverParams: ['REMOTE_ADDR' => '127.0.0.1', 'REQUEST_URI' => $requestTarget],
+            ),
+            MiddlewareFactory::handler(HelperFactory::createResponse(204)),
+        );
+
+        self::assertSame(
+            [$expected],
+            array_map(
+                static fn(RequestSummary $summary): string => $summary->url,
+                array_values($store->loadManifest()),
+            ),
+            'Stored URL must match the path the client requested.',
+        );
+    }
+
     #[DataProviderExternal(RequestCaptureMiddlewareProvider::class, 'passThroughRequests')]
     public function testProcessWritesThePendingCaptureBeforePassingARequestThrough(string $path, string $clientIp): void
     {

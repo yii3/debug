@@ -14,9 +14,9 @@ build its logger from `yiisoft/log.targets`, and include the merged `yiisoft/mid
 in each intended middleware pipeline. Do not replace application services or infer a working integration from a merge
 plan alone. `APP_ENV` must be `debug`, `dev`, or `test`; keep the debugger out of production dependencies and runtime.
 
-The framework-neutral contracts live in `php-forge/debug`; storage and the compiled UI live in
-`php-forge/debug-core`. Provider packages own their collectors, panels, and events. Keep those boundaries explicit and
-do not copy Yii 2 configuration or module APIs into this adapter.
+The framework-neutral contracts live in `php-forge/debug`; storage and the compiled UI live in `php-forge/debug-core`.
+Provider packages own their collectors, panels, and events. Keep those boundaries explicit and do not copy Yii 2
+configuration or module APIs into this adapter.
 
 Run applicable non-mutating checks from `docs/testing.md`. Commands such as `composer ecs` and `composer rector` modify
 files. Report package/configuration checks, container resolution, application requests, browser checks, and native skill

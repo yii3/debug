@@ -6,8 +6,7 @@ described in [Getting started](index.md).
 
 ## Compose the runner groups
 
-Keep the application's base groups and add Web groups to every intended HTTP aggregate in
-`config/configuration.php`:
+Keep the application's base groups and add Web groups to every intended HTTP aggregate in `config/configuration.php`:
 
 ```php
 <?php
@@ -137,9 +136,9 @@ use Yiisoft\Yii\Middleware\Subfolder;
 ]],
 ```
 
-Keep `routePrefix` at `/debug`; the debugger is then served at `/api/debug`. An application without `Subfolder`, or
-with an explicit `Subfolder` prefix, sets `'@baseUrl' => '/api'` in its aliases instead or as well, which also places
-the debugger assets under the subfolder; see
+Keep `routePrefix` at `/debug`; the debugger is then served at `/api/debug`. An application without `Subfolder`, or with
+an explicit `Subfolder` prefix, sets `'@baseUrl' => '/api'` in its aliases instead or as well, which also places the
+debugger assets under the subfolder; see
 [Serving the application under a subfolder](configuration.md#serving-the-application-under-a-subfolder).
 
 ## Select the aggregates in the runner

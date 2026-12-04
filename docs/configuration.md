@@ -21,8 +21,8 @@ return [
 
 These are the defaults: local access only, up to 50 retained requests, captures stored under `@runtime/debug`, and the
 `.eml` files of captured mail under `@runtime/debug/mail`. Changing `routePrefix` also changes the History URL, which
-`Yii3\Debug\Middleware\DebugRouteMiddleware` serves directly. Both storage paths accept a registered Yii alias and
-share `storage.dirMode` and `storage.fileMode`.
+`Yii3\Debug\Middleware\DebugRouteMiddleware` serves directly. Both storage paths accept a registered Yii alias and share
+`storage.dirMode` and `storage.fileMode`.
 
 Choose a prefix that no application route or other debugger already owns. The debug route middleware runs before the
 application router and claims every path at or below that prefix, including unknown subpaths.
@@ -36,23 +36,22 @@ without repeating the base. At the host root, the base is empty and `routePrefix
 
 `Yii3\Debug\Middleware\ToolbarOptions::fromParams()` reads `routePrefix`, `historySize`,
 `database.excessiveCallerThreshold`, and the `toolbar` block once, and the container hands the same instance to both
-middlewares, the toolbar payload, and the debugger pages. A key you declare with the wrong type fails at startup with
-an `InvalidArgumentException` naming the key.
+middlewares, the toolbar payload, and the debugger pages. A key you declare with the wrong type fails at startup with an
+`InvalidArgumentException` naming the key.
 
 The package registers two middlewares in `yiisoft/middleware-dispatcher.middlewares`, in this order:
 
-- `Yii3\Debug\Middleware\DebugRouteMiddleware` serves the debugger pages under `routePrefix` and answers
-  `403 Forbidden` to a client outside `allowedIPs`.
-- `Yii3\Debug\Middleware\RequestCaptureMiddleware` captures every other request from an allowed client and injects
-  the toolbar into HTML responses. It passes the debugger pages through uncaptured, so an application that serves
-  them itself can register it alone.
+- `Yii3\Debug\Middleware\DebugRouteMiddleware` serves the debugger pages under `routePrefix` and answers `403 Forbidden`
+  to a client outside `allowedIPs`.
+- `Yii3\Debug\Middleware\RequestCaptureMiddleware` captures every other request from an allowed client and injects the
+  toolbar into HTML responses. It passes the debugger pages through uncaptured, so an application that serves them
+  itself can register it alone.
 
-Both write a capture still pending from an earlier request before doing anything else, whichever of the two runs
-first.
+Both write a capture still pending from an earlier request before doing anything else, whichever of the two runs first.
 
 The `application` block is optional. Leave it out and the Configuration panel reads the name and version from the
-Composer root package, the environment from `APP_ENV`, and the debug mode from `APP_DEBUG`; every key you declare
-wins over the runtime value.
+Composer root package, the environment from `APP_ENV`, and the debug mode from `APP_DEBUG`; every key you declare wins
+over the runtime value.
 
 ## Serving the application under a subfolder
 
@@ -96,8 +95,8 @@ return [
 ```
 
 The debugger is then served at `/api/debug`, and because the templates define `@assetsUrl` as `@baseUrl/assets`, the
-debugger assets are requested under the subfolder as well. Debugger assets always follow the application's
-`@assetsUrl` alias.
+debugger assets are requested under the subfolder as well. Debugger assets always follow the application's `@assetsUrl`
+alias.
 
 A `Subfolder` with an explicit `prefix` publishes the URI prefix but does not set `@baseUrl`. Set the alias to the same
 value, or the debugger pages work while their assets are requested from the host root.
@@ -107,9 +106,9 @@ prefix yet. It works when `@baseUrl` is set to the subfolder, because the debugg
 
 ## Registering collectors and panels
 
-The debugger ships no collector or panel beyond its built-ins and names no provider package. Declare every collector
-and panel your application wants under `yii3/debug.collectors` and `yii3/debug.panels`, keyed by the stable ID the
-class reports from `id()`:
+The debugger ships no collector or panel beyond its built-ins and names no provider package. Declare every collector and
+panel your application wants under `yii3/debug.collectors` and `yii3/debug.panels`, keyed by the stable ID the class
+reports from `id()`:
 
 ```php
 return [
@@ -124,8 +123,8 @@ return [
 ];
 ```
 
-An entry another package's configuration declares, such as the `inertia` entries `yii3/inertia` ships, is switched
-off from the application params; disable both the collector and the panel:
+An entry another package's configuration declares, such as the `inertia` entries `yii3/inertia` ships, is switched off
+from the application params; disable both the collector and the panel:
 
 ```php
 use PHPForge\Inertia\Debug\{InertiaCollector, InertiaPanel};
@@ -142,17 +141,17 @@ return [
   Renaming a panel never changes that key, so stored captures and panel URLs stay stable.
 - A collector entry accepts `class` and `enabled`. A panel entry accepts `class`, `title`, `icon`, `enabled`, and
   `position`. Any other key is rejected by name. A plain class string is the short form of `['class' => ...]`.
-- `enabled: false` removes the entry without referencing its class, so an optional package that is not installed is
-  not an error. Disabling a provider completely means disabling both its collector and its panel entry.
-- `title` and `icon` override the provider defaults. Only panels built on `PHPForge\Debug\Panel` carry an override;
-  a panel rendering its own presentation is rejected explicitly.
+- `enabled: false` removes the entry without referencing its class, so an optional package that is not installed is not
+  an error. Disabling a provider completely means disabling both its collector and its panel entry.
+- `title` and `icon` override the provider defaults. Only panels built on `PHPForge\Debug\Panel` carry an override; a
+  panel rendering its own presentation is rejected explicitly.
 - `icon` is a Debug Core icon key matching `[a-z0-9][a-z0-9-]*`. An unknown key renders no icon.
-- `position` orders the `Extensions` group ascending; entries without one follow, sorted by effective title and then
-  by ID. Built-in panels keep their fixed order (History, Request, Logs, Events, Profiling, Database, Mail, User,
-  Dump, Assets) and reject `position`.
+- `position` orders the `Extensions` group ascending; entries without one follow, sorted by effective title and then by
+  ID. Built-in panels keep their fixed order (History, Request, Logs, Events, Profiling, Database, Mail, User, Dump,
+  Assets) and reject `position`.
 
-An extension appears in the sidebar only when the selected request contains its data. Vite's **Production** label
-means it is inspecting built assets in your development application, not that the debugger can run in production.
+An extension appears in the sidebar only when the selected request contains its data. Vite's **Production** label means
+it is inspecting built assets in your development application, not that the debugger can run in production.
 
 ### Provider event listeners
 
@@ -169,13 +168,13 @@ return [
 ```
 
 The container injects its `Psr\EventDispatcher\EventDispatcherInterface` into `PHPForge\Vite\Vite` and
-`PHPForge\Inertia\Protocol`, so no further wiring is needed. Keep the debugger, Debug Core, and the provider
-packages up to date together in the application's lock file.
+`PHPForge\Inertia\Protocol`, so no further wiring is needed. Keep the debugger, Debug Core, and the provider packages up
+to date together in the application's lock file.
 
 ### Provider packages
 
-Vite and Inertia register through the same three groups as the `cache` example: `params` declares the collector and
-the panel, `events-web` routes the provider event to the collector, and `di-web` builds a collector that needs the host
+Vite and Inertia register through the same three groups as the `cache` example: `params` declares the collector and the
+panel, `events-web` routes the provider event to the collector, and `di-web` builds a collector that needs the host
 redaction policy.
 
 `yii3/inertia` ships the Inertia entries in its own configuration groups, so an application using it adds nothing:
@@ -233,9 +232,9 @@ return [
 
 ## Upgrading from the extensions flags
 
-The `extensions` block is gone, and `config/di-web.php` reads `collectors` and `panels` alone. The key is ignored, so
-an application that still sets `yii3/debug.extensions` silently loses the captures of its application-owned
-extensions: no collector, panel, or listener is wired for them.
+The `extensions` block is gone, and `config/di-web.php` reads `collectors` and `panels` alone. The key is ignored, so an
+application that still sets `yii3/debug.extensions` silently loses the captures of its application-owned extensions: no
+collector, panel, or listener is wired for them.
 
 Before:
 
@@ -302,9 +301,9 @@ package itself.
 
 ## Custom collectors and panels
 
-A collector implements `PHPForge\Debug\CollectorInterface` — the single contract shared by the built-in collectors,
-the provider packages, and application-owned code — and returns the payload to persist from `capture()`. A panel
-extends `PHPForge\Debug\Panel` and turns that payload into a presentation. Register both under the same ID:
+A collector implements `PHPForge\Debug\CollectorInterface` — the single contract shared by the built-in collectors, the
+provider packages, and application-owned code — and returns the payload to persist from `capture()`. A panel extends
+`PHPForge\Debug\Panel` and turns that payload into a presentation. Register both under the same ID:
 
 ```php
 return [
@@ -323,27 +322,27 @@ $registry = $registry
     ->withPanel(new Acme\Debug\CachePanel());
 ```
 
-Collectors declare their own ID; the registry rejects an empty or duplicate one, and reports the IDs the
-configuration removed through `disabled()`, which a host tells apart from an ID it never knew.
+Collectors declare their own ID; the registry rejects an empty or duplicate one, and reports the IDs the configuration
+removed through `disabled()`, which a host tells apart from an ID it never knew.
 
 ## Capture lifecycle
 
 `RequestCaptureMiddleware` runs the request with the collectors active, but it does not write the snapshot when the
-pipeline returns. Instead it hands a finalizer to `Yii3\Debug\Capture\DeferredCapture`, and the capture is written
-when the application dispatches `Yiisoft\Yii\Http\Event\ApplicationShutdown`. That event is the last step of the
-Yii HTTP runner, after the response is emitted and after the `AfterEmit` listeners of `yiisoft/log` and
-`yiisoft/profiler` have flushed.
+pipeline returns. Instead it hands a finalizer to `Yii3\Debug\Capture\DeferredCapture`, and the capture is written when
+the application dispatches `Yiisoft\Yii\Http\Event\ApplicationShutdown`. That event is the last step of the Yii HTTP
+runner, after the response is emitted and after the `AfterEmit` listeners of `yiisoft/log` and `yiisoft/profiler` have
+flushed.
 
 Deferral is what keeps three kinds of work in the snapshot:
 
-- Queries issued while `Yiisoft\DataResponse\DataResponse` renders the view lazily, which happens only when the body
-  is read.
+- Queries issued while `Yiisoft\DataResponse\DataResponse` renders the view lazily, which happens only when the body is
+  read.
 - Log messages and profiler spans flushed at `AfterEmit`. The debugger registers its own profiler target, so spans the
   profiler moved out of memory on flush still reach the Profiling and Logs panels.
 - Events dispatched after `RequestCaptureMiddleware` returned, such as `AfterRequest` and `AfterEmit`.
 
-This requires the application to merge the package's `events-web` configuration group, which the Yii HTTP runner
-loads. Rebuild the merged configuration after installing or updating the package:
+This requires the application to merge the package's `events-web` configuration group, which the Yii HTTP runner loads.
+Rebuild the merged configuration after installing or updating the package:
 
 ```shell
 composer yii-config-rebuild
@@ -352,14 +351,13 @@ composer yii-config-rebuild
 Then confirm that the application's merge plan (`config/.merge-plan.php` unless `config-plugin-options.merge-plan-file`
 says otherwise) lists `yii3/debug/config/events-web.php` under `events-web`.
 
-If the application never dispatches that event — a console command, a custom runner, or a fatal error during emission
-— a PHP shutdown function registered with the first capture writes it instead, so a request is never lost.
+If the application never dispatches that event — a console command, a custom runner, or a fatal error during emission —
+a PHP shutdown function registered with the first capture writes it instead, so a request is never lost.
 
-The capture is armed before the request handler runs, so a script that ends inside the handler, through `exit`,
-`dd()`, or a fatal error, is still written at shutdown, as the Yii2 debugger does. It carries what was collected until
-then, the matched route, and the status code PHP is about to send; the response headers are empty because the
-application never returned a response. A handler that throws still drops its capture, so the application failure
-stays primary.
+The capture is armed before the request handler runs, so a script that ends inside the handler, through `exit`, `dd()`,
+or a fatal error, is still written at shutdown, as the Yii2 debugger does. It carries what was collected until then, the
+matched route, and the status code PHP is about to send; the response headers are empty because the application never
+returned a response. A handler that throws still drops its capture, so the application failure stays primary.
 
 Without a collector coordinator there is nothing to defer, and the fallback summary is written inside the pipeline as
 before.
@@ -377,8 +375,8 @@ needed.
   what it resolves to.
 - The `bootstrap` group attaches the application logger to `Yiisoft\Db\Connection\ConnectionInterface` when the
   connection accepts a logger. Independently, it instruments a PDO-backed connection that accepts a profiler with the
-  debugger profiler. Each operation is skipped when its required service or capability is absent; an application
-  without a connection remains valid.
+  debugger profiler. Each operation is skipped when its required service or capability is absent; an application without
+  a connection remains valid.
 
 - `Yiisoft\Mailer\Event\AfterSend` reaches `Yii3\Debug\Collector\MailCollector` from the `events-web` group when
   `yiisoft/mailer` is installed; without it the Mail collector is not registered and the Mail panel never appears. The
@@ -388,14 +386,13 @@ needed.
   `storage.mailPath`, downloaded from `{routePrefix}/download-mail?file=<name>`, and deleted when its capture leaves the
   history.
 - `Yiisoft\User\CurrentUser` is read by `Yii3\Debug\Collector\UserCollector` when `yiisoft/user` is installed; without
-  it the User collector is not registered and the User panel never appears, and a container that defines no current
-  user records nothing. The identity is read when the response leaves the application, before the session closes. A
-  guest request shows the panel empty state and a `Guest` toolbar metric; a signed-in one shows the user ID, as in the
-  Yii2 debugger. Identity keys the capture policy lists (such as `password_hash` and `auth_key`) are stored redacted,
-  also inside nested arrays and objects. A failure while reading the identity never breaks the request; it is recorded
-  as a User panel failure instead. When the container defines `Yiisoft\Rbac\ManagerInterface` (`yiisoft/rbac`), the
-  roles and permissions assigned to the user are listed too; a manager that fails is ignored, so the identity stays
-  inspectable.
+  it the User collector is not registered and the User panel never appears, and a container that defines no current user
+  records nothing. The identity is read when the response leaves the application, before the session closes. A guest
+  request shows the panel empty state and a `Guest` toolbar metric; a signed-in one shows the user ID, as in the Yii2
+  debugger. Identity keys the capture policy lists (such as `password_hash` and `auth_key`) are stored redacted, also
+  inside nested arrays and objects. A failure while reading the identity never breaks the request; it is recorded as a
+  User panel failure instead. When the container defines `Yiisoft\Rbac\ManagerInterface` (`yiisoft/rbac`), the roles and
+  permissions assigned to the user are listed too; a manager that fails is ignored, so the identity stays inspectable.
 - The `yiisoft/var-dumper` default handler is decorated by `Yii3\Debug\Collector\DumpCollector` while a request is
   captured, so `VarDumper::dump()` and the `d()`, `dump()`, and `dd()` helpers keep printing through the handler the
   application set, and each value also appears in the Dump panel with the file and line that dumped it. The previous
@@ -406,8 +403,8 @@ needed.
 Both groups must belong to the provider and bootstrap groups the application runner loads, and the decorations are
 idempotent, so an application wiring the connection itself keeps working.
 
-The User panel reads the identity attributes from `toArray()`, then `jsonSerialize()` when it returns an array, then
-the public properties. An identity that wraps an entity exposes none of its own, so give the collector a reader in
+The User panel reads the identity attributes from `toArray()`, then `jsonSerialize()` when it returns an array, then the
+public properties. An identity that wraps an entity exposes none of its own, so give the collector a reader in
 `user.identityData`:
 
 ```php

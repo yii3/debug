@@ -17,10 +17,9 @@ permissions:
 
 jobs:
   phpunit:
-    uses: yii2-framework/actions/.github/workflows/phpunit.yml@f0e06ea5cc965cff4431177d448add7b7c98668b # v2.0.1
+    uses: yii2-framework/actions/.github/workflows/phpunit.yml@1a1132f393d2572abaf9cc1fe75c5c86fce8c211 # v2.0.8
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     with:
       concurrency-group: phpunit-${{ github.workflow }}-${{ github.ref }}
-      extensions: gd, intl, pdo, pdo_sqlite
-      php-version: '["8.3","8.4","8.5"]'
+      extensions: gd, intl, pdo, pdo_sqlite, sodium

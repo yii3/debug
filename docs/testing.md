@@ -90,26 +90,15 @@ options. Infection requires an available coverage driver, and a failed or skippe
 
 ## Repository quality checks
 
-Make the CLI tools used by the shared quality workflow available on `PATH`: actionlint with its ShellCheck helper,
-codespell, EditorConfig Checker, markdownlint-cli2, Prettier, and yamllint. Run all checks:
+CI runs actionlint, codespell, EditorConfig Checker, markdownlint-cli2, Prettier, and yamllint through the shared
+[yii2-framework/actions](https://github.com/yii2-framework/actions) quality workflow with its default configuration. The
+repository's formatting rules stay in `.editorconfig`.
 
-```bash
-composer quality
-```
-
-Each tool also has its own script:
+Make actionlint and ShellCheck available on `PATH` to lint workflows locally.
 
 ```bash
 composer actionlint
-composer codespell
-composer editorconfig-checker
-composer markdownlint
-composer prettier
-composer yamllint
 ```
-
-The linter configuration lives in `.github/linters`, and the Prettier configuration lives in `.prettierrc.json` and
-`.prettierignore`. The shared quality workflow uses those exact files.
 
 ## Static analysis (PHPStan)
 
@@ -131,8 +120,8 @@ composer tests
 
 In an application, also verify that every intended runner consumes the required groups, every intended middleware
 pipeline contains both debugger middleware IDs in package order, an allowed HTML request receives the toolbar and is
-retained in History, a known log entry appears in Logs with sensitive keys redacted, an unlisted client is denied, and
-a production process has no debugger integration. Trigger the real application behavior for optional Mail, User, RBAC,
+retained in History, a known log entry appears in Logs with sensitive keys redacted, an unlisted client is denied, and a
+production process has no debugger integration. Trigger the real application behavior for optional Mail, User, RBAC,
 Inertia, or Vite panels; panel registration alone does not prove that an event reached its collector.
 
 ## Skill distribution
@@ -145,34 +134,24 @@ synchronization.
 
 ## Workflow security checks
 
-Make zizmor and Gitleaks available on `PATH`. Audit the current workflow files with the same pedantic persona used by
-the shared security workflow:
+CI runs zizmor and Gitleaks through the shared security workflow. Gitleaks reads `.github/linters/.gitleaks.toml`, which
+extends the default Gitleaks rules. The workflow passes the `GITLEAKS_LICENSE` secret, the Gitleaks license the shared
+workflow expects for organization repositories.
+
+Make zizmor available on `PATH` to audit the workflows locally with the same pedantic persona.
 
 ```bash
 composer zizmor
 ```
 
-Scan Git history for secrets with the repository's Gitleaks configuration:
-
-```bash
-composer gitleaks
-```
-
-Run both checks. Findings make the command fail; inspect them rather than disabling the checks.
-
-```bash
-composer security
-```
-
-Zizmor needs GitHub API access for its online audits. If the tool runs offline, report that limit separately. To request
-an offline audit explicitly:
+Zizmor needs GitHub API access for its online audits. Use the offline flag to run without API access.
 
 ```bash
 composer zizmor -- --offline
 ```
 
-Report hosted CI execution and its PHP/OS matrix separately from these local commands. Keep generated reports in
-ignored `internal/`.
+Report hosted CI execution and its PHP/OS matrix separately from these local commands. Keep generated reports in ignored
+`internal/`.
 
 ## Passing extra arguments
 
