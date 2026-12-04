@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.1.3 Under development
 
 - fix: serve debugger pages and build their URLs on the application base URL (`Subfolder` URI prefix or `@baseUrl` alias) for subfolder apps.
+- docs: add the middleware and logger integration example and the subfolder setup to `README.md`.
 
 ## 0.1.2 October 30, 2026
 
