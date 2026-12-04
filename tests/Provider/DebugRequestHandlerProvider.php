@@ -12,6 +12,18 @@ final class DebugRequestHandlerProvider
     /**
      * @return iterable<string, array{string, string}>
      */
+    public static function applicationBasePaths(): iterable
+    {
+        yield 'unstripped history' => ['/api/debug', 'history'];
+        yield 'unstripped history with trailing slash' => ['/api/debug/', 'history'];
+        yield 'unstripped configuration' => ['/api/debug/view', 'config'];
+        yield 'stripped history' => ['/debug', 'history'];
+        yield 'stripped toolbar data' => ['/debug/toolbar', 'toolbar'];
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
     public static function paths(): iterable
     {
         yield 'comparison' => ['/debug/compare', 'compare'];
@@ -23,5 +35,15 @@ final class DebugRequestHandlerProvider
         yield 'mail download' => ['/debug/download-mail', 'download-mail'];
         yield 'php info' => ['/debug/php-info', 'php-info'];
         yield 'toolbar data' => ['/debug/toolbar', 'toolbar'];
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function unknownApplicationBasePaths(): iterable
+    {
+        yield 'unstripped unknown endpoint' => ['/api/debug/nope'];
+        yield 'unstripped sibling path' => ['/api/debugger'];
+        yield 'application base' => ['/api'];
     }
 }

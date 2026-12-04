@@ -27,6 +27,13 @@ share `storage.dirMode` and `storage.fileMode`.
 Choose a prefix that no application route or other debugger already owns. The debug route middleware runs before the
 application router and claims every path at or below that prefix, including unknown subpaths.
 
+`routePrefix` is relative to the application base URL: the URI prefix that the application's
+`Yiisoft\Router\UrlGeneratorInterface` reports, or, when that prefix is empty, the `@baseUrl` alias. Every debugger URL
+starts with that base followed by `routePrefix`, and both middlewares recognize the debugger path with or without the
+base in front of it. A `routePrefix` that already starts with the base, such as `/api/debug` under `/api`, is used
+without repeating the base. At the host root, the base is empty and `routePrefix` is the full path. See
+[Serving the application under a subfolder](#serving-the-application-under-a-subfolder).
+
 `Yii3\Debug\Middleware\ToolbarOptions::fromParams()` reads `routePrefix`, `historySize`,
 `database.excessiveCallerThreshold`, and the `toolbar` block once, and the container hands the same instance to both
 middlewares, the toolbar payload, and the debugger pages. A key you declare with the wrong type fails at startup with
@@ -46,6 +53,57 @@ first.
 The `application` block is optional. Leave it out and the Configuration panel reads the name and version from the
 Composer root package, the environment from `APP_ENV`, and the debug mode from `APP_DEBUG`; every key you declare
 wins over the runtime value.
+
+## Serving the application under a subfolder
+
+The debugger follows the application base URL. On every request it reads the URI prefix that
+`Yiisoft\Yii\Middleware\Subfolder` from `yiisoft/yii-middleware` publishes to the application URL generator and, when
+there is none, the `@baseUrl` alias. Only a root-relative alias value counts: an undefined alias, an absolute URL, or a
+protocol-relative URL leaves the base empty. `routePrefix` is relative to that base, so the default `/debug` is served
+at `/api/debug` when the application runs under `/api`. You may also give `routePrefix` with the base already included,
+such as `/api/debug`; the debugger does not repeat it.
+
+With a `Subfolder` that detects the prefix itself, placed before the spread debugger middleware list, nothing else is
+needed:
+
+```php
+use Yiisoft\ErrorHandler\Middleware\ErrorCatcher;
+use Yiisoft\Router\Middleware\Router;
+use Yiisoft\Yii\Middleware\Subfolder;
+
+'withMiddlewares()' => [[
+    Subfolder::class,
+    ...($params['yiisoft/middleware-dispatcher']['middlewares'] ?? []),
+    ErrorCatcher::class,
+    Router::class,
+]],
+```
+
+`Subfolder` strips the prefix from the request path, publishes it to the URL generator, and sets `@baseUrl`. The
+debugger builds every link, the toolbar data endpoint, and the `X-Debug-Link` header on `/api/debug`, and History stores
+the URL the client requested, prefix included.
+
+An application that does not use `Subfolder`, for example one that declares all its routes under a prefix, receives
+unstripped paths and publishes no URI prefix. Set the base in its aliases, which the Yii application templates keep in
+`config/common/aliases.php`:
+
+```php
+return [
+    // ...
+    '@assetsUrl' => '@baseUrl/assets',
+    '@baseUrl' => '/api',
+];
+```
+
+The debugger is then served at `/api/debug`, and because the templates define `@assetsUrl` as `@baseUrl/assets`, the
+debugger assets are requested under the subfolder as well. Debugger assets always follow the application's
+`@assetsUrl` alias.
+
+A `Subfolder` with an explicit `prefix` publishes the URI prefix but does not set `@baseUrl`. Set the alias to the same
+value, or the debugger pages work while their assets are requested from the host root.
+
+A `Subfolder` placed after the debugger middlewares leaves them with unstripped paths and, on a fresh process, no URI
+prefix yet. It works when `@baseUrl` is set to the subfolder, because the debugger then takes the base from the alias.
 
 ## Registering collectors and panels
 

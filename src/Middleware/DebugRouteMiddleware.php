@@ -8,7 +8,7 @@ use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 use Throwable;
 use Yii3\Debug\Capture\DeferredCapture;
-use Yii3\Debug\Web\DebugRequestHandler;
+use Yii3\Debug\Web\{DebugRequestHandler, DebugUrlGenerator};
 use Yiisoft\NetworkUtilities\{IpHelper, IpRanges};
 
 use function is_string;
@@ -17,10 +17,16 @@ use function is_string;
  * Serves the debugger endpoints under the configured route prefix and passes every other request through.
  *
  * Register it before {@see RequestCaptureMiddleware}, so a debugger page is answered before the application pipeline
- * runs.
+ * runs. {@see DebugUrlGenerator::matchPath()} decides which paths the debugger serves, with or without the application
+ * base still in front of them.
  */
 final readonly class DebugRouteMiddleware implements MiddlewareInterface
 {
+    /**
+     * Generator recognizing the request paths the debugger serves.
+     */
+    private DebugUrlGenerator $urls;
+
     /**
      * Creates debugger-route middleware with IP restrictions and optional deferred-capture finalization.
      *
@@ -28,14 +34,19 @@ final readonly class DebugRouteMiddleware implements MiddlewareInterface
      * @param DebugRequestHandler $debugRequestHandler Handler serving the debugger endpoints.
      * @param DeferredCapture|null $deferredCapture Holder of a capture still pending from an earlier request, or
      * `null` when captures are finalized inside the pipeline.
-     * @param ToolbarOptions $options Settings carrying the route prefix.
+     * @param ToolbarOptions $options Settings carrying the route prefix; used only when `$urls` is `null`.
+     * @param DebugUrlGenerator|null $urls Generator recognizing the debugger paths, or `null` to match the route prefix
+     * of `$options` alone.
      */
     public function __construct(
         private IpRanges $allowedIpRanges,
         private DebugRequestHandler $debugRequestHandler,
         private DeferredCapture|null $deferredCapture,
-        private ToolbarOptions $options,
-    ) {}
+        ToolbarOptions $options,
+        DebugUrlGenerator|null $urls = null,
+    ) {
+        $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
+    }
 
     /**
      * Serves a request targeting the debugger itself, and hands every other request to the next handler untouched.
@@ -58,7 +69,7 @@ final readonly class DebugRouteMiddleware implements MiddlewareInterface
     {
         $this->deferredCapture?->finalize();
 
-        if ($this->options->isDebugPath($request->getUri()->getPath()) === false) {
+        if ($this->urls->matchPath($request->getUri()->getPath()) === null) {
             return $handler->handle($request);
         }
 

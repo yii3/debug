@@ -77,6 +77,32 @@ the logger and decorated services, make an allowed HTML request, find it in Hist
 in its Logs panel, then verify denied access and production disablement. Static configuration inspection does not prove
 browser rendering or event capture.
 
+## Prompt examples
+
+### Explicit integration
+
+```text
+$yii3-debug-integration
+Inspect every HTTP runner and its actual configuration groups. Integrate the development-only debugger without replacing
+existing logger targets or middleware. Verify container resolution, one captured request, denied access and production
+exclusion. Do not enable the debugger in production or redact original Log collector values.
+```
+
+Use the client's native syntax; the first line above is for Codex. Capture evidence that the canonical skill loaded,
+then execute the relevant application checks. A proposed configuration is not a working request.
+
+### Natural troubleshooting
+
+```text
+My Yii3 application has the debugger package installed but its Logs panel is empty. Inspect logger targets, consumed
+configuration groups and middleware for each HTTP runner. Reproduce with a known non-sensitive log entry and verify
+capture without exposing diagnostic routes publicly.
+```
+
+In a fresh session, record selection separately from correctness. Check the resulting request in History and Logs;
+verify denied access and production disablement. Use an unrelated task as a negative selection control in a disposable
+session. Keep provider traces and evaluation fixtures private; report missing browser or dependency checks honestly.
+
 ## Next steps
 
 - 📚 [Getting started](index.md)

@@ -12,6 +12,8 @@ use PHPUnit\Framework\TestCase;
 use Yii3\Debug\Middleware\ToolbarOptions;
 use Yii3\Debug\Panel\MailPanel;
 use Yii3\Debug\Tests\Support\{HelperFactory, TemporaryDirectory};
+use Yii3\Debug\Tests\Support\Stubs\UrlGeneratorStub;
+use Yii3\Debug\Web\DebugUrlGenerator;
 
 use function array_map;
 use function file_get_contents;
@@ -98,6 +100,24 @@ final class MailPanelTest extends TestCase
             ],
             self::serialize($this->panel()->toolbarItemsForCapture('unlisted', ['entries' => []])),
             'Unlisted capture must fall back to the newest entry.',
+        );
+    }
+
+    public function testToolbarItemsForCaptureLinksThePreviousRequestUnderTheApplicationUriPrefix(): void
+    {
+        $this->write('post', 'POST', 'http://localhost/api/contact', 1);
+        $this->write('get', 'GET', 'http://localhost/api/contact', 0);
+
+        $panel = new MailPanel(
+            new SnapshotStore($this->root, 0o700, 0o600),
+            new ToolbarOptions('/ignored'),
+            new DebugUrlGenerator('/debug', new UrlGeneratorStub('/api')),
+        );
+
+        self::assertSame(
+            '/api/debug/view?tag=post&panel=mail',
+            self::serialize($panel->toolbarItemsForCapture('get', ['entries' => []]))[0]['url'] ?? null,
+            'Link must use the generator instead of the options.',
         );
     }
 

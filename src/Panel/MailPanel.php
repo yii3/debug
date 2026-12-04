@@ -27,15 +27,25 @@ use const PHP_URL_PATH;
 final class MailPanel extends ProviderPanel implements CaptureToolbarProviderInterface
 {
     /**
+     * Generator building the cross-request link.
+     */
+    private readonly DebugUrlGenerator $urls;
+
+    /**
      * Binds the adapter to the shared Mail presentation.
      *
      * @param SnapshotStore $store Store whose manifest locates the request that preceded a capture.
-     * @param ToolbarOptions $options Settings carrying the route prefix the cross-request link is built on.
+     * @param ToolbarOptions $options Settings carrying the route prefix; used only when `$urls` is `null`.
+     * @param DebugUrlGenerator|null $urls Generator building the cross-request link, or `null` to build it on the route
+     * prefix of `$options` alone.
      */
     public function __construct(
         private readonly SnapshotStore $store,
-        private readonly ToolbarOptions $options = new ToolbarOptions(),
+        ToolbarOptions $options = new ToolbarOptions(),
+        DebugUrlGenerator|null $urls = null,
     ) {
+        $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
+
         parent::__construct(new \PHPForge\Debug\Panel\Mail\MailPanel());
     }
 
@@ -121,9 +131,7 @@ final class MailPanel extends ProviderPanel implements CaptureToolbarProviderInt
                     ->withTitle(
                         sprintf(MailMessage::PREVIOUS_REQUEST->value, $previous->method, self::shortUrl($previous)),
                     )
-                    ->withUrl(
-                        (new DebugUrlGenerator($this->options->routePrefix))->panel($previous->tag, $this->id()),
-                    ),
+                    ->withUrl($this->urls->panel($previous->tag, $this->id())),
             ];
         }
 

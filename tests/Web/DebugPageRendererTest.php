@@ -346,7 +346,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -475,7 +475,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -612,7 +612,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -746,7 +746,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -933,7 +933,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -1034,7 +1034,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/developer/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/developer/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -1149,7 +1149,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -1474,7 +1474,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -1712,7 +1712,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -1965,7 +1965,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">
@@ -2257,7 +2257,7 @@ final class DebugPageRendererTest extends TestCase
                 <link rel="icon" type="image/svg+xml" href="/debug-assets/yii3-debug/test/svg/yii.svg">
                 <link rel="stylesheet" href="/debug-assets/yii3-debug/test/dist/css/debug.min.css"></head>
             <body class="yii-debug">
-            <div class="yii-debug-page default-view">
+            <div class="yii-debug-page default-view" data-yii-debug-base-url="/debug">
             <a class="yii-debug-skip-link" href="#yii-debug-main">Skip to debug content</a><header class="yii-debug-brand-bar">
             <a class="yii-debug-brand-chip yii-debug-brand-chip-yii" href="/debug"><span class="yii-debug-brand-icon"><svg xmlns:serif="http://www.serif.com/" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" id="Layer_1" x="0px" y="0px" viewBox="0 0 650.832 800" style="enable-background:new 0 0 650.832 800;" xml:space="preserve">
             <style type="text/css">

@@ -121,6 +121,27 @@ use Yiisoft\Router\Middleware\Router;
 Repeat the spread in an API pipeline only when that pipeline should capture requests and serve Debug endpoints. JSON
 responses are captured but do not receive an HTML toolbar.
 
+An application served under a URL subfolder such as `/api` can place an auto-detecting `Subfolder` before the spread
+list; the debugger takes the base from the prefix `Subfolder` publishes:
+
+```php
+use Yiisoft\ErrorHandler\Middleware\ErrorCatcher;
+use Yiisoft\Router\Middleware\Router;
+use Yiisoft\Yii\Middleware\Subfolder;
+
+'withMiddlewares()' => [[
+    Subfolder::class,
+    ...($params['yiisoft/middleware-dispatcher']['middlewares'] ?? []),
+    ErrorCatcher::class,
+    Router::class,
+]],
+```
+
+Keep `routePrefix` at `/debug`; the debugger is then served at `/api/debug`. An application without `Subfolder`, or
+with an explicit `Subfolder` prefix, sets `'@baseUrl' => '/api'` in its aliases instead or as well, which also places
+the debugger assets under the subfolder; see
+[Serving the application under a subfolder](configuration.md#serving-the-application-under-a-subfolder).
+
 ## Select the aggregates in the runner
 
 The runner names must match the aggregates above:

@@ -75,6 +75,11 @@ The package contributes `DebugRouteMiddleware` followed by `RequestCaptureMiddle
 that should expose `/debug` and capture requests. See the
 [middleware pipeline example](examples.md#extend-each-middleware-pipeline).
 
+Under a URL subfolder, the debugger follows the application base URL: the URI prefix that
+`Yiisoft\Yii\Middleware\Subfolder` publishes or, without one, the `@baseUrl` alias. Place an auto-detecting `Subfolder`
+before the spread list, or set `@baseUrl` to the subfolder. See
+[Serving the application under a subfolder](configuration.md#serving-the-application-under-a-subfolder).
+
 `DebugRouteMiddleware` serves the debugger directly; no application route is required. A second HTTP pipeline that
 does not spread the merged list still loads the package definitions, providers, bootstrap callbacks, and listeners but
 does not serve Debug pages or capture requests. Treat that as an intentional per-pipeline choice, not a working global

@@ -56,6 +56,10 @@ final class DebugPageRenderer
      */
     private array $extensionPanels = [];
     /**
+     * Generator building every debugger URL the pages link to.
+     */
+    private readonly DebugUrlGenerator $urls;
+    /**
      * Path to the debugger view templates.
      */
     private readonly string $viewPath;
@@ -67,16 +71,20 @@ final class DebugPageRenderer
      * @param AssetManager $assetManager Manager resolving the published URLs of the debugger assets.
      * @param ConfigDataFactory $configDataFactory Factory building the live configuration payload.
      * @param string $viewPath Directory the debugger templates are read from.
-     * @param ToolbarOptions $options Settings carrying the route prefix every debugger URL is built on.
+     * @param ToolbarOptions $options Settings carrying the route prefix; used only when `$urls` is `null`.
+     * @param DebugUrlGenerator|null $urls Generator building every debugger URL, or `null` to build them on the route
+     * prefix of `$options` alone.
      */
     public function __construct(
         private readonly WebView $view,
         private readonly AssetManager $assetManager,
         private readonly ConfigDataFactory $configDataFactory,
         string $viewPath,
-        private readonly ToolbarOptions $options = new ToolbarOptions(),
+        ToolbarOptions $options = new ToolbarOptions(),
+        DebugUrlGenerator|null $urls = null,
     ) {
         $this->viewPath = rtrim($viewPath, '/');
+        $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
     }
 
     /**
@@ -103,7 +111,7 @@ final class DebugPageRenderer
             HistoryComparisonRenderer::renderWithPanels(
                 $comparison,
                 $manifest,
-                $this->options->routePrefix,
+                $this->urls->routePrefix(),
                 $panelLabels,
             ),
             $theme,
@@ -130,7 +138,7 @@ final class DebugPageRenderer
         DebugSnapshot|null $snapshot = null,
     ): string {
         $view = (new ConfigPanel())
-            ->phpInfoUrl($this->options->routePrefix . '/php-info')
+            ->phpInfoUrl($this->urls->routePrefix() . '/php-info')
             ->present($this->configDataFactory->create());
 
         $content = Div::tag()
@@ -195,7 +203,7 @@ final class DebugPageRenderer
                             $panelId,
                             $queryParams,
                             $theme,
-                            new DebugUrlGenerator($this->options->routePrefix),
+                            $this->urls,
                             $snapshot->panels,
                         ),
                         $snapshot->summary,
@@ -279,7 +287,7 @@ final class DebugPageRenderer
             HistoryGridRenderer::render(
                 $manifest,
                 $queryParams,
-                $this->options->routePrefix,
+                $this->urls->routePrefix(),
                 $dbPanel instanceof DbPanel ? $dbPanel : null,
             ),
             $theme,
@@ -430,7 +438,7 @@ final class DebugPageRenderer
      */
     private function historyNavItem(bool $isActive, string|null $tag = null): SidebarNavItem
     {
-        $url = $this->options->routePrefix;
+        $url = $this->urls->routePrefix();
 
         if ($tag !== null) {
             $url .= '?cursor=' . rawurlencode($tag);
@@ -527,6 +535,8 @@ final class DebugPageRenderer
     ): string {
         $view = $this->view->withClearedState();
 
+        $debugBaseUrl = $this->urls->routePrefix();
+
         $shell = $view->render(
             $this->viewPath . '/_shell.php',
             [
@@ -535,8 +545,9 @@ final class DebugPageRenderer
                 'actionTitle' => 'Open configuration',
                 'actionUrl' => $configUrl,
                 'content' => $content,
+                'debugBaseUrl' => $debugBaseUrl,
                 'debugTheme' => $theme,
-                'historyUrl' => $this->options->routePrefix,
+                'historyUrl' => $debugBaseUrl,
                 'mode' => 'view',
                 'peakMemory' => $summary?->peakMemory === null ? null : Format::bytesToMb($summary->peakMemory),
                 'phpIcon' => Icon::render('php-alt'),
@@ -714,6 +725,6 @@ final class DebugPageRenderer
      */
     private function viewUrl(string $tag, string $panelId = 'config'): string
     {
-        return "{$this->options->routePrefix}/view?tag=" . rawurlencode($tag) . '&panel=' . rawurlencode($panelId);
+        return "{$this->urls->routePrefix()}/view?tag=" . rawurlencode($tag) . '&panel=' . rawurlencode($panelId);
     }
 }

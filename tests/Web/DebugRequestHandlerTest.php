@@ -21,7 +21,8 @@ use Yii3\Debug\Middleware\ToolbarOptions;
 use Yii3\Debug\Tests\Provider\DebugRequestHandlerProvider;
 use Yii3\Debug\Tests\Support\HelperFactory;
 use Yii3\Debug\Tests\Support\Stubs\{ContainerStub, DebugActionStub};
-use Yii3\Debug\Web\DebugRequestHandler;
+use Yii3\Debug\Web\{DebugRequestHandler, DebugUrlGenerator};
+use Yiisoft\Aliases\Aliases;
 
 /**
  * Unit tests for {@see DebugRequestHandler} serving the debugger endpoints without the application router.
@@ -54,6 +55,22 @@ final class DebugRequestHandlerTest extends TestCase
             'no-store',
             $response->getHeaderLine('Cache-Control'),
             'Captured data must never be cached.',
+        );
+    }
+
+    /**
+     * @param string $path Debugger path reaching the handler, with or without the application base.
+     * @param string $expectedAction Endpoint the path selects.
+     */
+    #[DataProviderExternal(DebugRequestHandlerProvider::class, 'applicationBasePaths')]
+    public function testHandleDispatchesPathsUnderTheApplicationBase(string $path, string $expectedAction): void
+    {
+        $response = $this->handlerUnderTheApplicationBase()->handle(HelperFactory::createRequest('GET', $path));
+
+        self::assertSame(
+            $expectedAction,
+            $response->getHeaderLine('X-Debug-Action'),
+            'Path must select its own endpoint in either form.',
         );
     }
 
@@ -147,6 +164,16 @@ final class DebugRequestHandlerTest extends TestCase
         );
     }
 
+    #[DataProviderExternal(DebugRequestHandlerProvider::class, 'unknownApplicationBasePaths')]
+    public function testHandleReturnsNotFoundForUnknownPathsUnderTheApplicationBase(string $path): void
+    {
+        self::assertSame(
+            404,
+            $this->handlerUnderTheApplicationBase()->handle(HelperFactory::createRequest('GET', $path))->getStatusCode(),
+            'A path the debugger does not own must not reach an endpoint.',
+        );
+    }
+
     public function testHandleServesHeadAndLowercaseReadMethods(): void
     {
         $head = $this->handler()->handle(HelperFactory::createRequest('HEAD', '/debug'));
@@ -197,8 +224,10 @@ final class DebugRequestHandlerTest extends TestCase
         $handler->handle(HelperFactory::createRequest('GET', '/debug'));
     }
 
-    private function handler(ToolbarOptions $options = new ToolbarOptions()): DebugRequestHandler
-    {
+    private function handler(
+        ToolbarOptions $options = new ToolbarOptions(),
+        DebugUrlGenerator|null $urls = null,
+    ): DebugRequestHandler {
         return new DebugRequestHandler(
             new ContainerStub(
                 [
@@ -213,6 +242,18 @@ final class DebugRequestHandlerTest extends TestCase
             ),
             HelperFactory::createResponseFactory(),
             $options,
+            $urls,
+        );
+    }
+
+    /**
+     * Builds the handler for an application whose `@baseUrl` alias is `/api`, without a URI prefix.
+     */
+    private function handlerUnderTheApplicationBase(): DebugRequestHandler
+    {
+        return $this->handler(
+            new ToolbarOptions(routePrefix: '/ignored'),
+            new DebugUrlGenerator('/debug', null, new Aliases(['@baseUrl' => '/api'])),
         );
     }
 }

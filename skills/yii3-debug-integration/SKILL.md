@@ -82,6 +82,23 @@ The application must also do both of the following:
 Confirm that the configured `routePrefix` does not overlap an application route or another debugger. The debug route
 middleware claims that prefix before the application router; change it when the application already owns the path.
 
+`routePrefix` is relative to the application base URL: the URI prefix that `Yiisoft\Yii\Middleware\Subfolder`
+publishes to the container's `Yiisoft\Router\UrlGeneratorInterface` or, when there is none, the root-relative
+`@baseUrl` alias. The debugger serves its pages with or without that base still in the request path and builds links,
+the toolbar endpoint, and `X-Debug-Link` on it. A `routePrefix` that already includes the base is not repeated. An
+auto-detecting `Subfolder` before the spread debugger list needs nothing else. Without `Subfolder`, with an explicit
+`Subfolder` prefix, or with `Subfolder` after the debugger middlewares, set `@baseUrl` to the subfolder; assets follow
+`@assetsUrl`, which application templates derive from `@baseUrl`. Map subfolder symptoms to causes:
+
+- `/api/debug` is not served: no URI prefix is published and `@baseUrl` is still `/` (no `Subfolder`, or `Subfolder`
+  after the debugger middlewares), `@baseUrl` is an absolute URL rather than a path, or `routePrefix` is the base
+  itself (`/api` is served at `/api/api`).
+- `/api/debug` loads but links or the toolbar endpoint lack `/api`: the installed package predates base URL support
+  (`Yii3\Debug\Web\DebugUrlGenerator::matchPath()` is absent), or the base reaches neither the container's URL
+  generator nor its `Yiisoft\Aliases\Aliases` instance.
+- Assets load from the host root: `@baseUrl` is not the subfolder, typically with an explicit `Subfolder` prefix or no
+  `Subfolder`.
+
 Preserve the application's event dispatcher, asset loader, database, logger, routes, and middleware. The service
 provider decorates `Psr\EventDispatcher\EventDispatcherInterface` and `Yiisoft\Assets\AssetLoaderInterface`; it does
 not define them. Load providers before first resolution. The bootstrap callback attaches the application logger to an

@@ -21,7 +21,9 @@ use Yii3\Debug\Collector\{DbCollector, ProfilingCollector, RequestCollector};
 use Yii3\Debug\Middleware\{RequestCaptureMiddleware, ToolbarOptions};
 use Yii3\Debug\Tests\Provider\RequestCaptureMiddlewareProvider;
 use Yii3\Debug\Tests\Support\{HelperFactory, MiddlewareFactory};
-use Yii3\Debug\Tests\Support\Stubs\{LazyBodyStreamStub, RequestObserverCollectorStub};
+use Yii3\Debug\Tests\Support\Stubs\{LazyBodyStreamStub, RequestObserverCollectorStub, UrlGeneratorStub};
+use Yii3\Debug\Web\DebugUrlGenerator;
+use Yiisoft\Aliases\Aliases;
 
 use function array_keys;
 use function array_map;
@@ -263,6 +265,68 @@ final class RequestCaptureMiddlewareTest extends TestCase
         self::assertNotNull(
             $store->readSnapshot($response->getHeaderLine('X-Debug-Tag')),
             'The fallback summary must be written inside the pipeline.',
+        );
+    }
+
+    public function testDeferredCaptureWrittenInsideTheHandlerKeepsTheUriPrefixReadBeforeIt(): void
+    {
+        $store = MiddlewareFactory::store();
+
+        $urlGenerator = new UrlGeneratorStub('/api');
+
+        $shutdown = [];
+
+        $middleware = MiddlewareFactory::requestCapture(
+            $store,
+            new CollectorCoordinator([new DbCollector()]),
+            self::recordingDeferredCapture($shutdown),
+            urls: new DebugUrlGenerator('/debug', $urlGenerator),
+        );
+
+        $handler = new readonly class (
+            $urlGenerator,
+            static function () use (&$shutdown): void {
+                self::runShutdown($shutdown);
+            },
+        ) implements RequestHandlerInterface {
+            /**
+             * @param UrlGeneratorStub $urlGenerator Application URL generator whose prefix the handler replaces.
+             * @param Closure(): void $exit Runs the PHP shutdown fallback, as `exit` or `dd()` would.
+             */
+            public function __construct(
+                private UrlGeneratorStub $urlGenerator,
+                private Closure $exit,
+            ) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->urlGenerator->setUriPrefix('/other');
+
+                ($this->exit)();
+
+                throw new RuntimeException('Nothing runs after the script ends.');
+            }
+        };
+
+        try {
+            $middleware->process(
+                HelperFactory::createRequest(
+                    'GET',
+                    'https://example.test/diary',
+                    serverParams: ['REMOTE_ADDR' => '127.0.0.1'],
+                ),
+                $handler,
+            );
+        } catch (RuntimeException) {
+        }
+
+        self::assertSame(
+            ['https://example.test/api/diary'],
+            array_map(
+                static fn(RequestSummary $summary): string => $summary->url,
+                array_values($store->loadManifest()),
+            ),
+            'Fallback summary must restore the prefix read before the handler.',
         );
     }
 
@@ -729,6 +793,145 @@ final class RequestCaptureMiddlewareTest extends TestCase
             [$tag],
             array_keys($store->loadManifest()),
             'History size must rotate the older capture out.',
+        );
+    }
+
+    public function testProcessBuildsUrlsOnTheDebuggerBaseFromTheBaseUrlAlias(): void
+    {
+        $store = MiddlewareFactory::store();
+
+        $response = MiddlewareFactory::requestCapture(
+            $store,
+            urls: new DebugUrlGenerator('/debug', null, new Aliases(['@baseUrl' => '/api'])),
+        )->process(
+            HelperFactory::createRequest(
+                'GET',
+                'https://example.test/api/page',
+                serverParams: ['REMOTE_ADDR' => '127.0.0.1'],
+            ),
+            MiddlewareFactory::handler(
+                HelperFactory::createResponse(200, ['Content-Type' => 'text/html'], '<html><body>App</body></html>'),
+            ),
+        );
+
+        $tag = $response->getHeaderLine('X-Debug-Tag');
+
+        self::assertSame(
+            "/api/debug/view?tag={$tag}&panel=config",
+            $response->getHeaderLine('X-Debug-Link'),
+            'Debug link must start with the debugger base.',
+        );
+        self::assertStringContainsString(
+            "data-url=\"/api/debug/toolbar?tag={$tag}\"",
+            (string) $response->getBody(),
+            'Toolbar data URL must start with the debugger base.',
+        );
+        self::assertSame(
+            ['https://example.test/api/page'],
+            array_map(
+                static fn(RequestSummary $summary): string => $summary->url,
+                array_values($store->loadManifest()),
+            ),
+            'Stored URL must stay as received when only the alias names the base.',
+        );
+    }
+
+    /**
+     * @param bool $withCollectors Whether a collector coordinator runs the request.
+     * @param bool $deferred Whether the capture is finalized at application shutdown.
+     */
+    #[DataProviderExternal(RequestCaptureMiddlewareProvider::class, 'uriPrefixCaptureModes')]
+    public function testProcessBuildsUrlsOnTheUriPrefixReadBeforeTheHandler(bool $withCollectors, bool $deferred): void
+    {
+        $store = MiddlewareFactory::store();
+
+        $urlGenerator = new UrlGeneratorStub('/api');
+
+        $deferredCapture = $deferred ? MiddlewareFactory::deferredCapture() : null;
+
+        $middleware = MiddlewareFactory::requestCapture(
+            $store,
+            $withCollectors ? new CollectorCoordinator([new DbCollector()]) : null,
+            $deferredCapture,
+            new ToolbarOptions(routePrefix: '/ignored'),
+            new DebugUrlGenerator('/debug', $urlGenerator),
+        );
+
+        $handler = new readonly class ($urlGenerator) implements RequestHandlerInterface {
+            public function __construct(private UrlGeneratorStub $urlGenerator) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->urlGenerator->setUriPrefix('/other');
+
+                return HelperFactory::createResponse(
+                    200,
+                    ['Content-Type' => 'text/html'],
+                    '<html><body>App</body></html>',
+                );
+            }
+        };
+
+        $response = $middleware->process(
+            HelperFactory::createRequest(
+                'GET',
+                'https://example.test/page?id=1',
+                serverParams: ['REMOTE_ADDR' => '127.0.0.1'],
+            ),
+            $handler,
+        );
+
+        $deferredCapture?->finalize();
+
+        $tag = $response->getHeaderLine('X-Debug-Tag');
+
+        self::assertSame(
+            '/other',
+            $urlGenerator->getUriPrefix(),
+            'Handler must have replaced the application prefix.',
+        );
+        self::assertSame(
+            "/api/debug/view?tag={$tag}&panel=config",
+            $response->getHeaderLine('X-Debug-Link'),
+            'Debug link must use the prefix read before the handler.',
+        );
+        self::assertStringContainsString(
+            "data-url=\"/api/debug/toolbar?tag={$tag}\"",
+            (string) $response->getBody(),
+            'Toolbar data URL must use the prefix read before the handler.',
+        );
+        self::assertSame(
+            ['https://example.test/api/page?id=1'],
+            array_map(
+                static fn(RequestSummary $summary): string => $summary->url,
+                array_values($store->loadManifest()),
+            ),
+            'Stored URL must restore the prefix read before the handler.',
+        );
+    }
+
+    #[DataProviderExternal(RequestCaptureMiddlewareProvider::class, 'debuggerPathsUnderAnApplicationBase')]
+    public function testProcessBypassesDebuggerPathsUnderTheApplicationBase(string $path): void
+    {
+        $store = MiddlewareFactory::store();
+
+        $response = MiddlewareFactory::requestCapture(
+            $store,
+            urls: new DebugUrlGenerator('/debug', null, new Aliases(['@baseUrl' => '/api'])),
+        )->process(
+            HelperFactory::createRequest('GET', $path, serverParams: ['REMOTE_ADDR' => '127.0.0.1']),
+            MiddlewareFactory::handler(HelperFactory::createResponse(204)),
+        );
+
+        self::assertSame(
+            '',
+            $response->getHeaderLine('X-Debug-Tag'),
+            'Debugger path must not receive a debug tag.',
+        );
+        self::assertSame(
+            [],
+            $store->loadManifest(),
+            'Debugger path must not be captured.',
         );
     }
 
@@ -1275,6 +1478,34 @@ final class RequestCaptureMiddlewareTest extends TestCase
      * @param string $path Path of the request that passes through.
      * @param string $clientIp Remote address of the request that passes through.
      */
+    /**
+     * @param string $uriPrefix URI prefix the application URL generator reports.
+     * @param string $url Requested URL as it reaches the middleware.
+     * @param string $expected Expected stored URL.
+     */
+    #[DataProviderExternal(RequestCaptureMiddlewareProvider::class, 'storedUrls')]
+    public function testProcessStoresTheUrlWithTheUriPrefixExactlyOnce(string $uriPrefix, string $url, string $expected): void
+    {
+        $store = MiddlewareFactory::store();
+
+        MiddlewareFactory::requestCapture(
+            $store,
+            urls: new DebugUrlGenerator('/debug', new UrlGeneratorStub($uriPrefix)),
+        )->process(
+            HelperFactory::createRequest('GET', $url, serverParams: ['REMOTE_ADDR' => '127.0.0.1']),
+            MiddlewareFactory::handler(HelperFactory::createResponse(204)),
+        );
+
+        self::assertSame(
+            [$expected],
+            array_map(
+                static fn(RequestSummary $summary): string => $summary->url,
+                array_values($store->loadManifest()),
+            ),
+            'Stored URL must carry the URI prefix once.',
+        );
+    }
+
     #[DataProviderExternal(RequestCaptureMiddlewareProvider::class, 'passThroughRequests')]
     public function testProcessWritesThePendingCaptureBeforePassingARequestThrough(string $path, string $clientIp): void
     {

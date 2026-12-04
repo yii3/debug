@@ -58,3 +58,7 @@ Thumbs.db
 .buildpath
 .project
 .settings
+
+# Keep local client state private; expose only canonical skill aliases.
+.claude/*
+!.claude/skills/
