@@ -15,7 +15,7 @@ use Yii3\Debug\Capture\DeferredCapture;
 use Yii3\Debug\Collector\DbCollector;
 use Yii3\Debug\Middleware\{DebugRouteMiddleware, RequestCaptureMiddleware, ToolbarOptions};
 use Yii3\Debug\Tests\Support\Stubs\{ContainerStub, DebugActionStub};
-use Yii3\Debug\Web\{DebugRequestHandler, ToolbarRenderer};
+use Yii3\Debug\Web\{DebugRequestHandler, DebugUrlGenerator, ToolbarRenderer};
 use Yiisoft\Aliases\Aliases;
 use Yiisoft\Assets\{AssetLoader, AssetManager, AssetPublisher};
 use Yiisoft\NetworkUtilities\IpRanges;
@@ -42,10 +42,13 @@ final class MiddlewareFactory
      *
      * @param DeferredCapture|null $deferredCapture Holder of a pending capture, or `null` to finalize nothing.
      * @param ToolbarOptions $options Settings carrying the route prefix.
+     * @param DebugUrlGenerator|null $urls Generator recognizing the debugger paths in the middleware and its handler,
+     * or `null` to match the route prefix of `$options`.
      */
     public static function debugRoute(
         DeferredCapture|null $deferredCapture = null,
         ToolbarOptions $options = new ToolbarOptions(),
+        DebugUrlGenerator|null $urls = null,
     ): DebugRouteMiddleware {
         return new DebugRouteMiddleware(
             new IpRanges(self::ALLOWED_IPS),
@@ -53,9 +56,11 @@ final class MiddlewareFactory
                 new ContainerStub([ToolbarDataAction::class => new DebugActionStub('toolbar')]),
                 HelperFactory::createResponseFactory(),
                 $options,
+                $urls,
             ),
             $deferredCapture,
             $options,
+            $urls,
         );
     }
 
@@ -133,12 +138,15 @@ final class MiddlewareFactory
      * @param DeferredCapture|null $deferredCapture Holder of the pending finalizer, or `null` to finalize inside the
      * pipeline.
      * @param ToolbarOptions $options Settings carrying the route prefix, history size, threshold, and presentation.
+     * @param DebugUrlGenerator|null $urls Generator building the debugger URLs, or `null` to build them on the route
+     * prefix of `$options`.
      */
     public static function requestCapture(
         SnapshotStore $store,
         CollectorCoordinator|null $collectorCoordinator = null,
         DeferredCapture|null $deferredCapture = null,
         ToolbarOptions $options = new ToolbarOptions(),
+        DebugUrlGenerator|null $urls = null,
     ): RequestCaptureMiddleware {
         $aliases = new Aliases(
             [
@@ -163,6 +171,7 @@ final class MiddlewareFactory
             new CapturePolicy(),
             $collectorCoordinator,
             $deferredCapture,
+            $urls,
         );
     }
 

@@ -21,16 +21,14 @@ use Yii3\Debug\Exception\Message;
 use Yii3\Debug\Middleware\ToolbarOptions;
 use Yiisoft\Http\{Method, Status};
 
-use function str_starts_with;
-use function strlen;
 use function strtoupper;
-use function substr;
 
 /**
  * Serves the debugger endpoints from the toolbar middleware, without a route declaration.
  *
  * Endpoints are resolved lazily from the container, so a request the debugger does not own costs no action
- * instantiation.
+ * instantiation. {@see DebugUrlGenerator::matchPath()} selects the endpoint, with or without the application base still
+ * in front of the path.
  */
 final class DebugRequestHandler
 {
@@ -46,19 +44,28 @@ final class DebugRequestHandler
         'toolbar' => ToolbarDataAction::class,
         'view' => ConfigAction::class,
     ];
+    /**
+     * Generator recognizing the request paths the debugger serves.
+     */
+    private readonly DebugUrlGenerator $urls;
 
     /**
      * Creates the debugger endpoint handler resolved through the container.
      *
      * @param ContainerInterface $container Container the endpoint is resolved from when the path matches.
      * @param ResponseFactoryInterface $responseFactory Factory building the rejection responses.
-     * @param ToolbarOptions $options Settings carrying the route prefix the debugger endpoints are served under.
+     * @param ToolbarOptions $options Settings carrying the route prefix; used only when `$urls` is `null`.
+     * @param DebugUrlGenerator|null $urls Generator recognizing the debugger paths, or `null` to match the route prefix
+     * of `$options` alone.
      */
     public function __construct(
         private readonly ContainerInterface $container,
         private readonly ResponseFactoryInterface $responseFactory,
-        private readonly ToolbarOptions $options = new ToolbarOptions(),
-    ) {}
+        ToolbarOptions $options = new ToolbarOptions(),
+        DebugUrlGenerator|null $urls = null,
+    ) {
+        $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
+    }
 
     /**
      * Rejects a client that may not reach the debugger.
@@ -122,19 +129,9 @@ final class DebugRequestHandler
      */
     private function action(ServerRequestInterface $request): string|null
     {
-        $path = $request->getUri()->getPath();
+        $endpoint = $this->urls->matchPath($request->getUri()->getPath());
 
-        if ($path === $this->options->routePrefix) {
-            return self::ACTIONS[''];
-        }
-
-        $prefix = $this->options->routePrefix . '/';
-
-        if (!str_starts_with($path, $prefix)) {
-            return null;
-        }
-
-        return self::ACTIONS[substr($path, strlen($prefix))] ?? null;
+        return $endpoint === null ? null : self::ACTIONS[$endpoint] ?? null;
     }
 
     /**

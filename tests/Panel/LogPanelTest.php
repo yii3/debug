@@ -517,7 +517,15 @@ final class LogPanelTest extends TestCase
             'Disclosure summary must count the context keys.',
         );
         self::assertStringContainsString(
-            "<dt>\n&lt;user&gt;\n</dt><dd>\n<code>'&lt;b&gt;admin&lt;/b&gt;'</code>\n</dd>",
+            <<<'HTML'
+            <dl class="yii-debug-log-context">
+            <dt>
+            &lt;user&gt;
+            </dt><dd>
+            <span class="yii-debug-log-dump-value yii-debug-log-dump-value-string" title="12 bytes">"&lt;b&gt;admin&lt;/b&gt;"</span>
+            </dd>
+            </dl>
+            HTML,
             $html,
             'Context keys and values must be escaped.',
         );

@@ -44,18 +44,27 @@ final class ToolbarDataFactory
      * @var array<string, ExtensionPanelInterface>
      */
     private array $extensionPanels = [];
+    /**
+     * Generator building every debugger URL the toolbar links to.
+     */
+    private readonly DebugUrlGenerator $urls;
 
     /**
      * Creates a toolbar-data factory with asset URL and debugger route configuration.
      *
      * @param AssetManager $assetManager Manager resolving the published URLs of the toolbar assets.
-     * @param ToolbarOptions $options Settings carrying the route prefix every debugger URL is built on and the toolbar
-     * presentation.
+     * @param ToolbarOptions $options Settings carrying the toolbar presentation and the route prefix used when `$urls`
+     * is `null`.
+     * @param DebugUrlGenerator|null $urls Generator building every debugger URL, or `null` to build them on the route
+     * prefix of `$options` alone.
      */
     public function __construct(
         private readonly AssetManager $assetManager,
         private readonly ToolbarOptions $options = new ToolbarOptions(),
-    ) {}
+        DebugUrlGenerator|null $urls = null,
+    ) {
+        $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
+    }
 
     /**
      * Builds the toolbar chrome for a capture, without its panels.
@@ -71,11 +80,13 @@ final class ToolbarDataFactory
 
         $iconBaseUrl = substr($iconBaseUrl, 0, -strlen('ajax.svg'));
 
+        $routePrefix = $this->urls->routePrefix();
+
         return ToolbarData::create($tag, ViewMessage::TITLE->value)
             ->withNavigation(
-                $this->options->routePrefix,
-                "{$this->options->routePrefix}/view?tag=" . rawurlencode($tag) . '&panel=config',
-                "{$this->options->routePrefix}/php-info",
+                $routePrefix,
+                "{$routePrefix}/view?tag=" . rawurlencode($tag) . '&panel=config',
+                "{$routePrefix}/php-info",
             )
             ->withPresentation($this->options->position, $this->options->height, $iconBaseUrl)
             ->withBranding($logo, $logo, PHP_VERSION, '3');
@@ -225,8 +236,6 @@ final class ToolbarDataFactory
     {
         $linked = [];
 
-        $urls = new DebugUrlGenerator($this->options->routePrefix);
-
         foreach ($items as $item) {
             $level = match ($item->id) {
                 'errors' => LogLevel::ERROR,
@@ -237,7 +246,7 @@ final class ToolbarDataFactory
             $linked[] = $level === null
                 ? $item
                 : $item->withUrl(
-                    $urls->panel(
+                    $this->urls->panel(
                         $tag,
                         'log',
                         [FilterPrefix::LOG => ['level' => $level]],
@@ -339,6 +348,6 @@ final class ToolbarDataFactory
      */
     private function viewUrl(string $tag, string $panelId): string
     {
-        return "{$this->options->routePrefix}/view?tag=" . rawurlencode($tag) . '&panel=' . rawurlencode($panelId);
+        return "{$this->urls->routePrefix()}/view?tag=" . rawurlencode($tag) . '&panel=' . rawurlencode($panelId);
     }
 }

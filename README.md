@@ -14,14 +14,14 @@
     <a href="https://github.com/yii3/debug/actions/workflows/build.yml" target="_blank">
         <img src="https://img.shields.io/github/actions/workflow/status/yii3/debug/build.yml?style=for-the-badge&label=PHPUnit&logo=github" alt="PHPUnit">
     </a>
+    <a href="https://codecov.io/github/yii3/debug" target="_blank">
+        <img src="https://img.shields.io/codecov/c/github/yii3/debug.svg?style=for-the-badge&logo=codecov&logoColor=white&label=Coverage" alt="Coverage">
+    </a>
     <a href="https://dashboard.stryker-mutator.io/reports/github.com/yii3/debug/main" target="_blank">
         <img src="https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fyii3%2Fdebug%2Fmain" alt="Mutation Testing">
     </a>
     <a href="https://github.com/yii3/debug/actions/workflows/static.yml" target="_blank">
         <img src="https://img.shields.io/github/actions/workflow/status/yii3/debug/static.yml?style=for-the-badge&label=PHPStan&logo=github" alt="PHPStan">
-    </a>
-    <a href="https://github.com/yii3/debug/actions/workflows/security.yml" target="_blank">
-        <img src="https://img.shields.io/github/actions/workflow/status/yii3/debug/security.yml?style=for-the-badge&label=Security&logo=github" alt="Security">
     </a>
 </p>
 
@@ -39,14 +39,15 @@
 </p>
 
 > [!WARNING]
-> **Development only.** Never enable the debugger in production. Keep access restricted to trusted development IPs
-> and install production dependencies with `composer install --no-dev`.
+>
+> **Development only.** Never enable the debugger in production. Keep access restricted to trusted development IPs and
+> install production dependencies with `composer install --no-dev`.
 
 ## Features
 
 <picture>
-    <source media="(min-width: 768px)" srcset="docs/svgs/features.svg">
-    <img src="docs/svgs/features-mobile.svg" alt="Feature overview: request history, logs and events, profiling, database, toolbar, and Inertia/Vite extensions" style="width: 100%;">
+    <source media="(min-width: 768px)" srcset="https://raw.githubusercontent.com/yii3/debug/main/docs/svgs/features.svg">
+    <img src="https://raw.githubusercontent.com/yii3/debug/main/docs/svgs/features-mobile.svg" alt="Feature overview: request history, logs and events, profiling, database, toolbar, and Inertia/Vite extensions" style="width: 100%;">
 </picture>
 
 ## Quick start
@@ -69,9 +70,8 @@ application before retrying installation.
 
 ### Integrate the application
 
-Run the application with `APP_ENV=dev`. The debugger also accepts `debug` and `test`; it stays disabled when the
-runtime environment is missing, unknown, or production. Setting the runner's configuration environment alone is
-not enough.
+Run the application with `APP_ENV=dev`. The debugger also accepts `debug` and `test`; it stays disabled when the runtime
+environment is missing, unknown, or production. Setting the runner's configuration environment alone is not enough.
 
 Rebuild the merged configuration after installing or updating the package:
 
@@ -80,29 +80,31 @@ composer yii-config-rebuild
 ```
 
 Installation publishes configuration, but the application still owns its aggregate configuration groups, logger, and
-middleware list. Complete the [Getting started guide](docs/index.md) to connect all of them. Installing the package or
-seeing it in the merge plan alone does not prove that the debugger can resolve from the container or capture a request.
+middleware list. Complete the [Getting started guide](https://github.com/yii3/debug/blob/main/docs/index.md) to connect
+all of them. Installing the package or seeing it in the merge plan alone does not prove that the debugger can resolve
+from the container or capture a request.
 
 ### Basic usage
 
-Open an application page, expand the toolbar at the bottom, and select a panel chip to inspect the request.
-Use the Yii chip for Configuration and the PHP chip for PHP info. Switch between light and dark themes from the
-toolbar, and press `Escape` to close the drawer.
+Open an application page, expand the toolbar at the bottom, and select a panel chip to inspect the request. Use the Yii
+chip for Configuration and the PHP chip for PHP info. Switch between light and dark themes from the toolbar, and press
+`Escape` to close the drawer.
 
-Open `/debug` to browse retained requests. Select two captures in History to compare request metrics and panel
-changes, then open either capture for its details. Comparison shows structural counts without exposing panel values.
+Open `/debug` to browse retained requests. Select two captures in History to compare request metrics and panel changes,
+then open either capture for its details. Comparison shows structural counts without exposing panel values.
 
 ## Configuration
 
 The debugger runs with its default options out of the box. See the
-[configuration reference](docs/configuration.md) for options, collectors and panels, provider integrations such as
-Inertia and Vite, database thresholds, and IDE links. See the [application integration examples](docs/examples.md) for
-copyable container, logger, middleware, and runner recipes.
+[configuration reference](https://github.com/yii3/debug/blob/main/docs/configuration.md) for options, collectors and
+panels, provider integrations such as Inertia and Vite, database thresholds, and IDE links. See the
+[application integration examples](https://github.com/yii3/debug/blob/main/docs/examples.md) for copyable container,
+logger, middleware, and runner recipes.
 
 ## Security
 
-The toolbar and debugger routes allow `127.0.0.1` and `::1` by default. Access checks use the direct client address,
-not forwarded proxy headers. Add only trusted development addresses to `allowedIPs`; never expose the debugger publicly.
+The toolbar and debugger routes allow `127.0.0.1` and `::1` by default. Access checks use the direct client address, not
+forwarded proxy headers. Add only trusted development addresses to `allowedIPs`; never expose the debugger publicly.
 
 Request captures redact sensitive fields and URL query values; hand the same capture policy to a provider collector that
 records user data, as the configuration reference shows. In Logs, the log message is not redacted; the PSR-3 context is
@@ -112,23 +114,32 @@ does not affect source traces in Logs or Database.
 
 ## Documentation
 
-- 📚 [Getting started](docs/index.md)
-- ⚙️ [Configuration reference](docs/configuration.md)
-- 💡 [Application integration examples](docs/examples.md)
-- 🖼️ [Panel screenshots](docs/screenshots.md)
-- 🤖 [AI assistance](docs/agents.md)
-- 🧪 [Testing guide](docs/testing.md)
+Guides for integrating the debugger into a Yii 3 application, configuring it, and validating the package.
+
+- 📚 [Getting started](https://github.com/yii3/debug/blob/main/docs/index.md)
+- ⚙️ [Configuration reference](https://github.com/yii3/debug/blob/main/docs/configuration.md)
+- 💡 [Application integration examples](https://github.com/yii3/debug/blob/main/docs/examples.md)
+- 🖼️ [Panel screenshots](https://github.com/yii3/debug/blob/main/docs/screenshots.md)
+- 🧪 [Testing guide](https://github.com/yii3/debug/blob/main/docs/testing.md)
+
+The guides and the [API reference](https://yii2-framework.github.io/docs/extensions/yii3-debug/reference/) generated
+from the PHPDoc in `src/` are published at <https://yii2-framework.github.io/docs/extensions/yii3-debug/>.
 
 ## AI assistance
 
-AI agents should start with the [documentation index](docs/index.md) and use the package-owned
-[`yii3-debug-integration` skill](docs/agents.md) for installation, container wiring, and functional verification. The
-[hosted Yii3 Debug documentation](https://yii2-framework.github.io/docs/extensions/yii3-debug/) publishes this adapter;
-do not substitute the similarly named `yii2-extensions/debug` guide or its Yii 2 module APIs.
+AI agents: read the [documentation index](https://yii2-framework.github.io/docs/llms.txt) and fetch the Markdown version
+of a page by appending `index.md` to its URL. The
+[AI agents guide](https://yii2-framework.github.io/docs/project/ai-agents/) covers skill installation, client setup and
+verification.
 
-Match the guidance to the installed package files. If a hosted source is unavailable or does not match, use the
-[repository guides](#documentation), [skill source](skills/yii3-debug-integration/SKILL.md), source PHPDoc, and
-[changelog](CHANGELOG.md).
+- 🤖 [`yii3-debug-integration` skill](https://github.com/yii3/debug/blob/main/docs/agents.md): installing, configuring,
+  and troubleshooting `yii3/debug` in a Yii 3 application, including Yii Config Plugin groups, DI providers, logger
+  targets, middleware, storage, collectors, and request-level verification.
+
+The hosted Yii3 Debug documentation publishes this adapter; do not substitute the similarly named
+`yii2-extensions/debug` guide or its Yii 2 module APIs. Match the guidance to the installed package files. If a hosted
+source is unavailable or does not match, use the [repository guides](#documentation), the
+[skill source](skills/yii3-debug-integration/SKILL.md), the source PHPDoc and the [changelog](CHANGELOG.md).
 
 ## Package information
 
@@ -138,10 +149,20 @@ Match the guidance to the installed package files. If a hosted source is unavail
 
 ## Project status
 
-[![Codecov](https://img.shields.io/codecov/c/github/yii3/debug.svg?style=for-the-badge&logo=codecov&logoColor=white&label=Coverage)](https://codecov.io/github/yii3/debug)
 [![PHPStan Level Max](https://img.shields.io/badge/PHPStan-Level%20Max-4F5D95.svg?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yii3/debug/actions/workflows/static.yml)
 [![Quality](https://img.shields.io/github/actions/workflow/status/yii3/debug/quality.yml?style=for-the-badge&label=Quality&logo=github)](https://github.com/yii3/debug/actions/workflows/quality.yml)
 [![Code Style](https://img.shields.io/github/actions/workflow/status/yii3/debug/ecs.yml?style=for-the-badge&label=Code%20Style&logo=github)](https://github.com/yii3/debug/actions/workflows/ecs.yml)
+
+## Security status
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/yii3/debug/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/yii3/debug)
+[![Zizmor](https://img.shields.io/github/actions/workflow/status/yii3/debug/security.yml?style=for-the-badge&label=Zizmor&logo=github)](https://github.com/yii3/debug/actions/workflows/security.yml)
+
+## Built with AI
+
+[![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757.svg?style=for-the-badge&logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10A37F.svg?style=for-the-badge&logo=openaigym&logoColor=white)](https://openai.com/codex)
+[![Reviewed by CodeRabbit](https://img.shields.io/badge/Reviewed%20by-CodeRabbit-FF570A.svg?style=for-the-badge&logo=coderabbit&logoColor=white)](https://www.coderabbit.ai)
 
 ## Our social networks
 
@@ -149,12 +170,6 @@ Match the guidance to the installed package files. If a hosted source is unavail
 [![Follow on Facebook](https://img.shields.io/badge/-Follow%20on%20Facebook-1877F2.svg?style=for-the-badge&logo=facebook&logoColor=white&labelColor=000000)](https://www.facebook.com/wilmer.arambula.9)
 [![Join our Subreddit](https://img.shields.io/badge/-Join%20our%20Subreddit-FF4500.svg?style=for-the-badge&logo=reddit&logoColor=white&labelColor=000000)](https://www.reddit.com/r/Yii2/)
 [![Join on Telegram](https://img.shields.io/badge/-Join%20on%20Telegram-26A5E4.svg?style=for-the-badge&logo=telegram&logoColor=white&labelColor=000000)](https://t.me/yii_framework_in_english)
-
-## Built with AI
-
-[![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-D97757.svg?style=for-the-badge&logo=claude&logoColor=white)](https://claude.com/claude-code)
-[![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10A37F.svg?style=for-the-badge&logo=openaigym&logoColor=white)](https://openai.com/codex)
-[![Reviewed by CodeRabbit](https://img.shields.io/badge/Reviewed%20by-CodeRabbit-FF570A.svg?style=for-the-badge&logo=coderabbit&logoColor=white)](https://www.coderabbit.ai)
 
 ## License
 

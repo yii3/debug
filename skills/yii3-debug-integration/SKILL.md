@@ -65,16 +65,16 @@ Ensure each intended runner loads aggregates containing `$params`, `$di` plus `$
 package discovery, not runner consumption or container resolution.
 
 Standard Yii runners apply `Yiisoft\Config\Modifier\ReverseMerge` to the selected event groups and then
-`Yiisoft\Config\Modifier\RecursiveMerge` to the selected parameter and event groups, including their nested groups.
-If a custom bootstrap constructs `Yiisoft\Config\Config` directly, apply both modifiers in that order to the same
-group names; otherwise duplicate nested keys can fail, replace merged targets and listeners, or change listener order.
+`Yiisoft\Config\Modifier\RecursiveMerge` to the selected parameter and event groups, including their nested groups. If a
+custom bootstrap constructs `Yiisoft\Config\Config` directly, apply both modifiers in that order to the same group
+names; otherwise duplicate nested keys can fail, replace merged targets and listeners, or change listener order.
 
 The application must also do both of the following:
 
 - Build `Psr\Log\LoggerInterface` from `array_values($params['yiisoft/log']['targets'] ?? [StreamTarget::class])`,
   normally with `Yiisoft\Definitions\ReferencesArray`. The `Yiisoft\Log\StreamTarget` fallback keeps the logger
-  resolvable when the package returns empty configuration. A hardcoded target list omits `DebugLogTarget`, so Logs
-  stays empty.
+  resolvable when the package returns empty configuration. A hardcoded target list omits `DebugLogTarget`, so Logs stays
+  empty.
 - Prepend `...($params['yiisoft/middleware-dispatcher']['middlewares'] ?? [])` to every intended middleware list.
   `DebugRouteMiddleware` serves the configured prefix directly and `RequestCaptureMiddleware` captures requests and
   injects the HTML toolbar. No application route is needed.
@@ -82,9 +82,27 @@ The application must also do both of the following:
 Confirm that the configured `routePrefix` does not overlap an application route or another debugger. The debug route
 middleware claims that prefix before the application router; change it when the application already owns the path.
 
+`routePrefix` is relative to the application base URL: the URI prefix that `Yiisoft\Yii\Middleware\Subfolder` publishes
+to the container's `Yiisoft\Router\UrlGeneratorInterface` or, when there is none, the root-relative `@baseUrl` alias.
+The debugger serves its pages with or without that base still in the request path and builds links, the toolbar
+endpoint, and `X-Debug-Link` on it. A `routePrefix` that starts with the base followed by `/` (`/api/debug` under
+`/api`) is not repeated; one equal to the base is still appended to it. An auto-detecting `Subfolder` before the spread
+debugger list needs nothing else. Without `Subfolder`, with an explicit `Subfolder` prefix, or with `Subfolder` after
+the debugger middlewares, set `@baseUrl` to the subfolder; assets follow `@assetsUrl`, which application templates
+derive from `@baseUrl`. Map subfolder symptoms to causes:
+
+- `/api/debug` is not served: no URI prefix is published and `@baseUrl` is still `/` (no `Subfolder`, or `Subfolder`
+  after the debugger middlewares), `@baseUrl` is an absolute URL rather than a path, or `routePrefix` is the base itself
+  (`/api` is served at `/api/api`).
+- `/api/debug` loads but links or the toolbar endpoint lack `/api`: the installed package predates base URL support
+  (`Yii3\Debug\Web\DebugUrlGenerator::matchPath()` is absent), or the base reaches neither the container's URL generator
+  nor its `Yiisoft\Aliases\Aliases` instance.
+- Assets load from the host root: `@baseUrl` is not the subfolder, typically with an explicit `Subfolder` prefix or no
+  `Subfolder`.
+
 Preserve the application's event dispatcher, asset loader, database, logger, routes, and middleware. The service
-provider decorates `Psr\EventDispatcher\EventDispatcherInterface` and `Yiisoft\Assets\AssetLoaderInterface`; it does
-not define them. Load providers before first resolution. The bootstrap callback attaches the application logger to an
+provider decorates `Psr\EventDispatcher\EventDispatcherInterface` and `Yiisoft\Assets\AssetLoaderInterface`; it does not
+define them. Load providers before first resolution. The bootstrap callback attaches the application logger to an
 existing `Yiisoft\Db\Connection\ConnectionInterface` when that connection accepts a logger. Independently, it attaches
 the debugger profiler when the connection is PDO-backed and accepts a profiler. Missing optional services or a missing
 database leave the application valid.
@@ -115,8 +133,8 @@ Keep these outcomes separate:
 - **Configuration discovery:** rebuild and confirm every required package file appears in the merge plan.
 - **Container resolution:** resolve the logger, dispatcher, asset loader, snapshot storage, extension registry, and both
   middleware classes. Confirm the dispatcher and loader are decorated once and the logger owns the debug target.
-- **Functional request:** make an allowed HTML request, confirm toolbar injection, find the request in History, open
-  it, and find a known non-sensitive entry in its Logs panel. JSON can be captured without toolbar injection.
+- **Functional request:** make an allowed HTML request, confirm toolbar injection, find the request in History, open it,
+  and find a known non-sensitive entry in its Logs panel. JSON can be captured without toolbar injection.
 - **Lifecycle and access:** confirm shutdown finalization, an unlisted client denial, and empty production integration.
 - **Optional provider behavior:** trigger the real component event and inspect its captured payload; panel presence is
   insufficient.

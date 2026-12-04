@@ -2,6 +2,7 @@
     "name": "yii3/debug",
     "type": "library",
     "description": "Yii3 adapter for the PHP Forge debug core.",
+    "homepage": "https://yii2-framework.github.io/docs/extensions/yii3-debug/",
     "keywords": [
         "debug",
         "debugger",
@@ -10,6 +11,11 @@
         "yii3"
     ],
     "license": "BSD-3-Clause",
+    "support": {
+        "docs": "https://yii2-framework.github.io/docs/extensions/yii3-debug/",
+        "issues": "https://github.com/yii3/debug/issues",
+        "source": "https://github.com/yii3/debug"
+    },
     "authors": [
         {
             "name": "Wilmer Arambula",
@@ -22,7 +28,7 @@
         "php": ">=8.3",
         "composer-runtime-api": "^2.2",
         "php-forge/debug": "^0.4",
-        "php-forge/debug-core": "^0.1",
+        "php-forge/debug-core": "^0.1.3",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0",
         "psr/http-factory": "^1.1",
@@ -131,12 +137,8 @@
     "scripts": {
         "actionlint": "actionlint",
         "check-dependencies": "composer-require-checker check",
-        "codespell": "codespell --config .github/linters/.codespellrc",
         "ecs": "ecs check --fix",
         "ecs-check": "ecs check --ansi",
-        "editorconfig-checker": "editorconfig-checker -config .github/linters/.editorconfig-checker.json",
-        "gitleaks": "gitleaks git --config .github/linters/.gitleaks.toml --redact",
-        "markdownlint": "markdownlint-cli2 --config .github/linters/.markdown-lint.yml '**/*.md'",
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
             "@php -d memory_limit=-1 vendor/bin/infection --threads=4 --ignore-msi-with-no-mutations --min-msi=100 --min-covered-msi=100"
@@ -145,45 +147,23 @@
             "Composer\\Config::disableProcessTimeout",
             "@php -d memory_limit=-1 vendor/bin/infection --threads=4 --ignore-msi-with-no-mutations --min-msi=100 --min-covered-msi=100 --static-analysis-tool=phpstan --static-analysis-tool-options='--memory-limit=-1'"
         ],
-        "prettier": "prettier --check --config .prettierrc.json --ignore-path .prettierignore '**/*.md' '**/*.{yml,yaml}'",
-        "quality": [
-            "@actionlint",
-            "@codespell",
-            "@editorconfig-checker",
-            "@markdownlint",
-            "@prettier",
-            "@yamllint"
-        ],
         "rector": "rector process",
         "rector-check": "rector process --dry-run",
-        "security": [
-            "@zizmor",
-            "@gitleaks"
-        ],
         "static": "phpstan --memory-limit=-1",
         "tests": "phpunit",
-        "yamllint": "yamllint -c .github/linters/.yamllint.yml .github",
         "zizmor": "zizmor --persona=pedantic .github"
     },
     "scripts-descriptions": {
         "actionlint": "Lints GitHub Actions workflows with actionlint.",
         "check-dependencies": "Verifies that used symbols are declared as Composer dependencies.",
-        "codespell": "Checks spelling with codespell.",
         "ecs": "Applies coding standard fixes with ECS.",
         "ecs-check": "Checks coding standards with ECS without modifying files.",
-        "editorconfig-checker": "Checks files against the EditorConfig rules.",
-        "gitleaks": "Scans Git history for secrets with Gitleaks.",
-        "markdownlint": "Lints Markdown files with markdownlint-cli2.",
         "mutation": "Runs mutation testing with Infection.",
         "mutation-static": "Runs mutation testing with Infection and PHPStan static analysis.",
-        "prettier": "Checks Markdown and YAML formatting with Prettier.",
-        "quality": "Runs all repository quality checks.",
         "rector": "Applies automated refactoring with Rector.",
         "rector-check": "Previews Rector refactoring without modifying files.",
-        "security": "Runs the workflow security and secret scanning checks.",
         "static": "Runs static analysis with PHPStan.",
         "tests": "Runs PHPUnit.",
-        "yamllint": "Lints YAML files with yamllint.",
         "zizmor": "Audits GitHub Actions workflows with zizmor."
     }
 }

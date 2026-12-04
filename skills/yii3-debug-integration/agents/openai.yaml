@@ -1,0 +1,4 @@
+interface:
+  display_name: "Yii3 Debug Integration"
+  short_description: "Install, configure and troubleshoot yii3/debug"
+  default_prompt: "Use $yii3-debug-integration to install, configure, or troubleshoot yii3/debug in a Yii 3 application."

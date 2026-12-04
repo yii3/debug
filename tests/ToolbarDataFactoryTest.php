@@ -33,8 +33,10 @@ use Yii3\Debug\Panel\{
     RequestPanel,
     ToolbarPanelProviderInterface,
 };
+use Yii3\Debug\Tests\Support\Stubs\UrlGeneratorStub;
 use Yii3\Debug\Tests\Support\TemporaryDirectory;
 use Yii3\Debug\ToolbarDataFactory;
+use Yii3\Debug\Web\DebugUrlGenerator;
 use Yiisoft\Aliases\Aliases;
 use Yiisoft\Assets\{AssetLoader, AssetManager, AssetPublisher};
 
@@ -170,6 +172,60 @@ final class ToolbarDataFactoryTest extends TestCase
             $payload['logo'],
             $payload['iconBaseUrl'] . 'yii.svg',
             'The icon base URL must keep the complete published directory.',
+        );
+    }
+
+    public function testCreateForSnapshotBuildsEveryUrlOnTheApplicationUriPrefix(): void
+    {
+        $toolbarDataFactory = (
+            new ToolbarDataFactory(
+                $this->assetManager(),
+                new ToolbarOptions(routePrefix: '/ignored'),
+                new DebugUrlGenerator('/debug', new UrlGeneratorStub('/api')),
+            )
+        )->withExtensionPanels([new LogPanel(Trace::create())]);
+        $snapshot = new DebugSnapshot(
+            RequestSummary::create('request-1'),
+            [
+                'log' => LogSnapshot::capture(
+                    [
+                        ['slow query detected', 2, 'app.db', 2.0, [], 2048],
+                        ['database went away', 1, 'app.db', 3.0, [], 4096],
+                    ],
+                )->jsonSerialize(),
+            ],
+            [],
+        );
+
+        $payload = $toolbarDataFactory
+            ->createForSnapshot($snapshot)
+            ->jsonSerialize();
+
+        self::assertSame(
+            [
+                'indexUrl' => '/api/debug',
+                'configUrl' => '/api/debug/view?tag=request-1&panel=config',
+                'phpInfoUrl' => '/api/debug/php-info',
+            ],
+            [
+                'indexUrl' => $payload['indexUrl'],
+                'configUrl' => $payload['configUrl'],
+                'phpInfoUrl' => $payload['phpInfoUrl'],
+            ],
+            'Navigation URLs must start with the URI prefix.',
+        );
+        self::assertSame(
+            [
+                '/api/debug/view?tag=request-1&panel=log',
+                '/api/debug/view?tag=request-1&panel=log&Log%5Blevel%5D=1',
+                '/api/debug/view?tag=request-1&panel=log&Log%5Blevel%5D=2',
+            ],
+            [
+                $payload['items'][0]['url'] ?? null,
+                $payload['items'][0]['items'][1]['url'] ?? null,
+                $payload['items'][0]['items'][2]['url'] ?? null,
+            ],
+            'Panel and filter URLs must start with the URI prefix.',
         );
     }
 

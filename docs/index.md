@@ -24,9 +24,9 @@ composer yii-config-rebuild
 The `^0.1` constraint selects stable releases from `0.1.0` up to, but not including, `0.2.0`. A stable Composer version
 does not promise API compatibility with future 0.x minor lines.
 
-Keep the application's existing router and database driver. If Composer reports a missing virtual implementation,
-choose a provider that matches the application, such as `yiisoft/router-fastroute` for FastRoute or the appropriate
-Yii DB driver. Do not add SQLite or another driver merely to silence dependency resolution.
+Keep the application's existing router and database driver. If Composer reports a missing virtual implementation, choose
+a provider that matches the application, such as `yiisoft/router-fastroute` for FastRoute or the appropriate Yii DB
+driver. Do not add SQLite or another driver merely to silence dependency resolution.
 
 Run the application with `APP_ENV=dev`, `APP_ENV=debug`, or `APP_ENV=test`. The runner's own `environment` argument does
 not set `APP_ENV`. Unknown, empty, and production values make every package configuration group return an empty array.
@@ -47,12 +47,12 @@ The package declares these groups in `composer.json`:
 For an application with Site and API runners, compose each aggregate explicitly. The
 [application integration examples](examples.md#compose-the-runner-groups) show complete Site and API group definitions.
 
-Pass those exact aggregate names to the corresponding `HttpApplicationRunner`. Loading the package's provider from
-both provider groups is safe because its decorations are idempotent, but one provider aggregate per runner is enough.
+Pass those exact aggregate names to the corresponding `HttpApplicationRunner`. Loading the package's provider from both
+provider groups is safe because its decorations are idempotent, but one provider aggregate per runner is enough.
 
-After rebuilding configuration, inspect the application's merge plan. It should list `yii3/debug` under `params`,
-`di`, `di-web`, one loaded provider group, `bootstrap`, and `events-web`. A merge-plan entry proves discovery only; it
-does not prove that the application runner consumes the aggregate.
+After rebuilding configuration, inspect the application's merge plan. It should list `yii3/debug` under `params`, `di`,
+`di-web`, one loaded provider group, `bootstrap`, and `events-web`. A merge-plan entry proves discovery only; it does
+not prove that the application runner consumes the aggregate.
 
 The standard Yii HTTP runner applies `Yiisoft\Config\Modifier\ReverseMerge` to its event groups and then
 `Yiisoft\Config\Modifier\RecursiveMerge` to its parameter and event groups, including the nested groups. If a custom
@@ -65,8 +65,8 @@ The debugger does not replace `Psr\Log\LoggerInterface`. It contributes `debug` 
 `yiisoft/log.targets`. The application logger must resolve that merged list as shown in the
 [logger example](examples.md#configure-application-metadata-and-log-targets).
 
-Add application targets under the same parameter key. A matching named key replaces that target; a new key adds one.
-A hardcoded constructor list keeps application logging alive but leaves the debugger's Logs panel empty.
+Add application targets under the same parameter key. A matching named key replaces that target; a new key adds one. A
+hardcoded constructor list keeps application logging alive but leaves the debugger's Logs panel empty.
 
 ## Include both debugger middlewares
 
@@ -75,9 +75,14 @@ The package contributes `DebugRouteMiddleware` followed by `RequestCaptureMiddle
 that should expose `/debug` and capture requests. See the
 [middleware pipeline example](examples.md#extend-each-middleware-pipeline).
 
-`DebugRouteMiddleware` serves the debugger directly; no application route is required. A second HTTP pipeline that
-does not spread the merged list still loads the package definitions, providers, bootstrap callbacks, and listeners but
-does not serve Debug pages or capture requests. Treat that as an intentional per-pipeline choice, not a working global
+Under a URL subfolder, the debugger follows the application base URL: the URI prefix that
+`Yiisoft\Yii\Middleware\Subfolder` publishes or, without one, the `@baseUrl` alias. Place an auto-detecting `Subfolder`
+before the spread list, or set `@baseUrl` to the subfolder. See
+[Serving the application under a subfolder](configuration.md#serving-the-application-under-a-subfolder).
+
+`DebugRouteMiddleware` serves the debugger directly; no application route is required. A second HTTP pipeline that does
+not spread the merged list still loads the package definitions, providers, bootstrap callbacks, and listeners but does
+not serve Debug pages or capture requests. Treat that as an intentional per-pipeline choice, not a working global
 integration.
 
 ## Keep the application's services
@@ -86,12 +91,11 @@ integration.
 `Yiisoft\Assets\AssetLoaderInterface` definitions. It does not own either service. Register the application services
 normally and load the provider group before either one is first resolved.
 
-The bootstrap callback attaches the application logger to an existing `Yiisoft\Db\Connection\ConnectionInterface`
-when that connection accepts a logger. Independently, it attaches the debugger profiler when the connection is
-PDO-backed, accepts a profiler, and the profiler resolves. Applications without a database remain valid. `events-web`
-finalizes the capture on `ApplicationShutdown`; a shutdown fallback handles runners that never dispatch that event,
-but normal Yii HTTP applications should keep the listener group so late logs, spans, and lazy queries reach the
-snapshot.
+The bootstrap callback attaches the application logger to an existing `Yiisoft\Db\Connection\ConnectionInterface` when
+that connection accepts a logger. Independently, it attaches the debugger profiler when the connection is PDO-backed,
+accepts a profiler, and the profiler resolves. Applications without a database remain valid. `events-web` finalizes the
+capture on `ApplicationShutdown`; a shutdown fallback handles runners that never dispatch that event, but normal Yii
+HTTP applications should keep the listener group so late logs, spans, and lazy queries reach the snapshot.
 
 The default storage is `@runtime/debug`, with captured mail under `@runtime/debug/mail`. Ensure the application's alias
 configuration defines writable `@runtime` and `@vendor` paths. Keep both outside the public Web root.

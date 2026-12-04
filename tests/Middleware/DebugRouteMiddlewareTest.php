@@ -5,19 +5,24 @@ declare(strict_types=1);
 namespace Yii3\Debug\Tests\Middleware;
 
 use PHPForge\Debug\Collector\CollectorCoordinator;
-use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\RequestHandlerInterface;
 use Yii3\Debug\Capture\DeferredCapture;
 use Yii3\Debug\Collector\DbCollector;
 use Yii3\Debug\Middleware\{DebugRouteMiddleware, ToolbarOptions};
+use Yii3\Debug\Tests\Provider\DebugRouteMiddlewareProvider;
 use Yii3\Debug\Tests\Support\{HelperFactory, MiddlewareFactory};
+use Yii3\Debug\Web\DebugUrlGenerator;
+use Yiisoft\Aliases\Aliases;
 
 use function array_keys;
 
 /**
  * Unit tests for {@see DebugRouteMiddleware} serving the debugger endpoints after finalizing a pending capture.
+ *
+ * {@see DebugRouteMiddlewareProvider} for test case data providers.
  */
 #[Group('toolbar')]
 final class DebugRouteMiddlewareTest extends TestCase
@@ -203,6 +208,41 @@ final class DebugRouteMiddlewareTest extends TestCase
         }
     }
 
+    #[DataProviderExternal(DebugRouteMiddlewareProvider::class, 'applicationPathsUnderAnApplicationBase')]
+    public function testProcessPassesApplicationPathsUnderTheApplicationBaseThrough(string $path): void
+    {
+        $expected = HelperFactory::createResponse(204);
+
+        self::assertSame(
+            $expected,
+            $this->debugRouteUnderTheApplicationBase()->process(
+                HelperFactory::createRequest('GET', $path, serverParams: ['REMOTE_ADDR' => '127.0.0.1']),
+                MiddlewareFactory::handler($expected),
+            ),
+            'Path must reach the application unchanged.',
+        );
+    }
+
+    #[DataProviderExternal(DebugRouteMiddlewareProvider::class, 'debuggerPathsUnderAnApplicationBase')]
+    public function testProcessServesTheDebuggerUnderTheApplicationBase(string $path): void
+    {
+        $response = $this->debugRouteUnderTheApplicationBase()->process(
+            HelperFactory::createRequest('GET', $path, serverParams: ['REMOTE_ADDR' => '127.0.0.1']),
+            MiddlewareFactory::handler(HelperFactory::createResponse(204)),
+        );
+
+        self::assertSame(
+            'toolbar',
+            $response->getHeaderLine('X-Debug-Action'),
+            'The debugger must answer its path in either form.',
+        );
+        self::assertSame(
+            $path,
+            (string) $response->getBody(),
+            'Endpoint must receive the path as received.',
+        );
+    }
+
     public function testProcessServesTheDebuggerUnderTheConfiguredRoutePrefix(): void
     {
         $middleware = MiddlewareFactory::debugRoute(options: new ToolbarOptions(routePrefix: '/developer/debug/'));
@@ -317,6 +357,16 @@ final class DebugRouteMiddlewareTest extends TestCase
         self::assertFalse(
             $deferredCapture->isPending(),
             'Nothing may stay pending once the capture is written.',
+        );
+    }
+
+    /**
+     * Builds the debug-route middleware for an application whose `@baseUrl` alias is `/api`, without a URI prefix.
+     */
+    private function debugRouteUnderTheApplicationBase(): DebugRouteMiddleware
+    {
+        return MiddlewareFactory::debugRoute(
+            urls: new DebugUrlGenerator('/debug', null, new Aliases(['@baseUrl' => '/api'])),
         );
     }
 }

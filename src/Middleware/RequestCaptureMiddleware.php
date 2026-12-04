@@ -16,7 +16,7 @@ use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 use Throwable;
 use Yii3\Debug\Capture\DeferredCapture;
 use Yii3\Debug\Collector\{MailCollector, ProfilingCollector, RequestObserverInterface};
-use Yii3\Debug\Web\ToolbarRenderer;
+use Yii3\Debug\Web\{DebugUrlGenerator, ToolbarRenderer};
 use Yiisoft\NetworkUtilities\{IpHelper, IpRanges};
 
 use function count;
@@ -27,21 +27,35 @@ use function is_string;
 use function memory_get_peak_usage;
 use function microtime;
 use function number_format;
+use function parse_url;
 use function rawurlencode;
 use function str_contains;
 use function str_replace;
+use function str_starts_with;
 use function strtolower;
 use function strtoupper;
 use function uniqid;
+
+use const PHP_URL_PATH;
 
 /**
  * Captures debug snapshots and injects the toolbar into eligible HTML responses.
  *
  * Requests targeting the debugger pass through uncaptured, so {@see DebugRouteMiddleware} can serve them whichever of
  * the two runs first, and an application that answers the debugger paths itself can register this middleware alone.
+ *
+ * Debugger paths are recognized by {@see DebugUrlGenerator::matchPath()}, with or without the application base still
+ * in front of them. Debugger URLs and the stored request URL use the application base and the URI prefix in effect when
+ * the request reached the middleware, so a value changed further down the pipeline does not affect the capture of the
+ * current request.
  */
 final readonly class RequestCaptureMiddleware implements MiddlewareInterface
 {
+    /**
+     * Generator recognizing the debugger paths and building the debugger URLs attached to the response.
+     */
+    private DebugUrlGenerator $urls;
+
     /**
      * Creates request-capture middleware with toolbar rendering, storage, policy, and optional collectors.
      *
@@ -56,6 +70,8 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
      * nothing but the request summary.
      * @param DeferredCapture|null $deferredCapture Holder of the pending finalizer, or `null` to finalize inside the
      * pipeline. Deferral requires a coordinator; without one the capture is finalized immediately.
+     * @param DebugUrlGenerator|null $urls Generator recognizing the debugger paths and building the debugger URLs
+     * attached to the response, or `null` to use the route prefix of `$options` alone.
      */
     public function __construct(
         private ToolbarRenderer $renderer,
@@ -66,7 +82,10 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
         private CapturePolicy $capturePolicy,
         private CollectorCoordinator|null $collectorCoordinator,
         private DeferredCapture|null $deferredCapture,
-    ) {}
+        DebugUrlGenerator|null $urls = null,
+    ) {
+        $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
+    }
 
     /**
      * Captures the request, then injects the toolbar into an eligible HTML response.
@@ -90,7 +109,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     {
         $this->deferredCapture?->finalize();
 
-        if ($this->options->isDebugPath($request->getUri()->getPath()) || $this->isAllowed($request) === false) {
+        if ($this->urls->matchPath($request->getUri()->getPath()) !== null || $this->isAllowed($request) === false) {
             return $handler->handle($request);
         }
 
@@ -127,7 +146,14 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     ): ResponseInterface {
         $start = self::requestStart($request);
 
-        [$response, $summary] = $this->handleRequest($request, $handler, $start, self::tag());
+        [$response, $summary] = $this->handleRequest(
+            $request,
+            $handler,
+            $start,
+            self::tag(),
+            $this->urls->uriPrefix(),
+            $this->urls->routePrefix(),
+        );
 
         $this->finalizeCapture($summary);
 
@@ -179,17 +205,26 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
 
         $tag = self::tag();
 
+        $uriPrefix = $this->urls->uriPrefix();
+
         $deferredCapture->arm(
             $this->finalizer(
                 $collectorCoordinator,
-                fn(): RequestSummary => $this->requestSummary($request, $tag, $start)
+                fn(): RequestSummary => $this->requestSummary($request, $tag, $start, $uriPrefix)
                     ->withResponse((int) http_response_code())
                     ->withProfiling(microtime(true) - $start, memory_get_peak_usage(true)),
             ),
         );
 
         try {
-            [$response, $summary] = $this->handleRequest($request, $handler, $start, $tag);
+            [$response, $summary] = $this->handleRequest(
+                $request,
+                $handler,
+                $start,
+                $tag,
+                $uriPrefix,
+                $this->urls->routePrefix(),
+            );
         } catch (Throwable $primaryFailure) {
             $deferredCapture->cancel();
 
@@ -303,6 +338,8 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
      * @param RequestHandlerInterface $handler Next handler in the middleware stack.
      * @param float $start Request start, in seconds.
      * @param string $tag Tag the capture is stored under.
+     * @param string $uriPrefix Application URI prefix read before the handler ran, restored in the stored URL.
+     * @param string $routePrefix Base path of the debugger URLs, read before the handler ran.
      *
      * @throws Throwable when the request handler fails.
      *
@@ -314,6 +351,8 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
         RequestHandlerInterface $handler,
         float $start,
         string $tag,
+        string $uriPrefix,
+        string $routePrefix,
     ): array {
         $profilingCollector = $this->collectorCoordinator?->collector('profiling');
         $requestCollector = $this->collectorCoordinator?->collector('request');
@@ -343,7 +382,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
             )
             ->withHeader(
                 DebugHeader::LINK->value,
-                "{$this->options->routePrefix}/view?tag="
+                "{$routePrefix}/view?tag="
                     . rawurlencode($tag)
                     . '&panel=' . ($requestCollector === null ? 'config' : 'request'),
             );
@@ -358,13 +397,13 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
             $observer->collectResponse($response);
         }
 
-        $summary = $this->requestSummary($request, $tag, $start)
+        $summary = $this->requestSummary($request, $tag, $start, $uriPrefix)
             ->withResponse($response->getStatusCode())
             ->withProfiling($processingTime, memory_get_peak_usage(true));
 
         if ($injectToolbar) {
             $toolbar = $this->renderer->render(
-                dataUrl: "{$this->options->routePrefix}/toolbar?tag=" . rawurlencode($tag),
+                dataUrl: "{$routePrefix}/toolbar?tag=" . rawurlencode($tag),
                 skipUrls: $this->options->skipUrls,
                 position: $this->options->position,
                 height: $this->options->height,
@@ -410,22 +449,65 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     /**
      * Starts the capture summary from the request alone, before any response exists.
      *
+     * The application URI prefix is put back in front of a path that `Yiisoft\Yii\Middleware\Subfolder` stripped
+     * before this middleware ran, so History shows the URL the client requested. A path outside the prefix always gets
+     * it back. A path that equals the prefix or lies under it gets it back only when the path of the `REQUEST_URI`
+     * server parameter equals the prefix followed by that path, which tells an application route starting with the base
+     * apart from an unstripped path; otherwise it is kept as received, so a prefix left over from an earlier request is
+     * never doubled.
+     *
      * @param ServerRequestInterface $request Request reaching the middleware.
      * @param string $tag Tag the capture is stored under.
      * @param float $start Request start, in seconds.
+     * @param string $uriPrefix Application URI prefix read before the handler ran.
      *
      * @return RequestSummary Summary carrying the redacted URL, the method, the client address, and the start time.
      */
-    private function requestSummary(ServerRequestInterface $request, string $tag, float $start): RequestSummary
-    {
+    private function requestSummary(
+        ServerRequestInterface $request,
+        string $tag,
+        float $start,
+        string $uriPrefix,
+    ): RequestSummary {
+        $uri = $request->getUri();
+        $path = $uri->getPath();
+        $prefixedPath = $uriPrefix . $path;
+
+        if (
+            ($path !== $uriPrefix && !str_starts_with($path, $uriPrefix . '/'))
+            || self::requestTargetHasPath($request, $prefixedPath)
+        ) {
+            $uri = $uri->withPath($prefixedPath);
+        }
+
         return RequestSummary::create($tag)
             ->withRequest(
-                url: $this->capturePolicy->redactUrl((string) $request->getUri()),
+                url: $this->capturePolicy->redactUrl((string) $uri),
                 method: strtoupper($request->getMethod()),
                 ip: self::clientIp($request),
                 time: $start,
                 ajax: strtolower($request->getHeaderLine('X-Requested-With')) === 'xmlhttprequest',
             );
+    }
+
+    /**
+     * Returns whether the request target the server received has exactly the given path.
+     *
+     * The target is read from the `REQUEST_URI` server parameter, which `withUri()` does not change, and its path is
+     * taken from the origin form (`/page?id=1`) or the absolute form (`https://example.test/page?id=1`). The target is
+     * client-controlled, so it is only compared, never stored.
+     *
+     * @param ServerRequestInterface $request Request reaching the middleware.
+     * @param string $path Path the request target is compared with.
+     *
+     * @return bool `true` when `REQUEST_URI` is a string whose path equals `$path`; `false` when it differs, is missing,
+     * is not a string, or has no readable path.
+     */
+    private static function requestTargetHasPath(ServerRequestInterface $request, string $path): bool
+    {
+        $target = $request->getServerParams()['REQUEST_URI'] ?? null;
+
+        return is_string($target) && parse_url($target, PHP_URL_PATH) === $path;
     }
 
     /**
