@@ -23,3 +23,4 @@ jobs:
     with:
       concurrency-group: phpunit-${{ github.workflow }}-${{ github.ref }}
       extensions: gd, intl, pdo, pdo_sqlite, sodium
+      ignore-platform-reqs-php-version: "[8.6]"

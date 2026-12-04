@@ -134,9 +134,7 @@ synchronization.
 
 ## Workflow security checks
 
-CI runs zizmor and Gitleaks through the shared security workflow. Gitleaks reads `.github/linters/.gitleaks.toml`, which
-extends the default Gitleaks rules. The workflow passes the `GITLEAKS_LICENSE` secret, the Gitleaks license the shared
-workflow expects for organization repositories.
+CI runs zizmor and Gitleaks through the shared security workflow with its default configuration.
 
 Make zizmor available on `PATH` to audit the workflows locally with the same pedantic persona.
 
