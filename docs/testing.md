@@ -134,7 +134,8 @@ synchronization.
 
 ## Workflow security checks
 
-CI runs zizmor and Gitleaks through the shared security workflow with its default configuration.
+CI runs zizmor through the shared security workflow. The workflow's Gitleaks job scans only when the caller passes a
+`GITLEAKS_LICENSE` secret; this repository passes none, so the job reports the scan as skipped.
 
 Make zizmor available on `PATH` to audit the workflows locally with the same pedantic persona.
 

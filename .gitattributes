@@ -40,9 +40,11 @@
 /.phpunit.cache                 export-ignore
 /.styleci.yml                   export-ignore
 /.vscode                        export-ignore
+/AGENTS.md                      export-ignore
 /artifacts                      export-ignore
 /code_coverage                  export-ignore
 /codeception.yml                export-ignore
+/codecov.yml                    export-ignore
 /composer-require-checker.json  export-ignore
 /composer.lock                  export-ignore
 /docs                           export-ignore
