@@ -30,8 +30,9 @@ application router and claims every path at or below that prefix, including unkn
 `routePrefix` is relative to the application base URL: the URI prefix that the application's
 `Yiisoft\Router\UrlGeneratorInterface` reports, or, when that prefix is empty, the `@baseUrl` alias. Every debugger URL
 starts with that base followed by `routePrefix`, and both middlewares recognize the debugger path with or without the
-base in front of it. A `routePrefix` that already starts with the base, such as `/api/debug` under `/api`, is used
-without repeating the base. At the host root, the base is empty and `routePrefix` is the full path. See
+base in front of it. A `routePrefix` that already starts with the base followed by `/`, such as `/api/debug` under
+`/api`, is used without repeating the base; a `routePrefix` equal to the base is not, so `/api` under `/api` is served
+at `/api/api`. At the host root, the base is empty and `routePrefix` is the full path. See
 [Serving the application under a subfolder](#serving-the-application-under-a-subfolder).
 
 `Yii3\Debug\Middleware\ToolbarOptions::fromParams()` reads `routePrefix`, `historySize`,

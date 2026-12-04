@@ -85,10 +85,11 @@ middleware claims that prefix before the application router; change it when the 
 `routePrefix` is relative to the application base URL: the URI prefix that `Yiisoft\Yii\Middleware\Subfolder` publishes
 to the container's `Yiisoft\Router\UrlGeneratorInterface` or, when there is none, the root-relative `@baseUrl` alias.
 The debugger serves its pages with or without that base still in the request path and builds links, the toolbar
-endpoint, and `X-Debug-Link` on it. A `routePrefix` that already includes the base is not repeated. An auto-detecting
-`Subfolder` before the spread debugger list needs nothing else. Without `Subfolder`, with an explicit `Subfolder`
-prefix, or with `Subfolder` after the debugger middlewares, set `@baseUrl` to the subfolder; assets follow `@assetsUrl`,
-which application templates derive from `@baseUrl`. Map subfolder symptoms to causes:
+endpoint, and `X-Debug-Link` on it. A `routePrefix` that starts with the base followed by `/` (`/api/debug` under
+`/api`) is not repeated; one equal to the base is still appended to it. An auto-detecting `Subfolder` before the spread
+debugger list needs nothing else. Without `Subfolder`, with an explicit `Subfolder` prefix, or with `Subfolder` after
+the debugger middlewares, set `@baseUrl` to the subfolder; assets follow `@assetsUrl`, which application templates
+derive from `@baseUrl`. Map subfolder symptoms to causes:
 
 - `/api/debug` is not served: no URI prefix is published and `@baseUrl` is still `/` (no `Subfolder`, or `Subfolder`
   after the debugger middlewares), `@baseUrl` is an absolute URL rather than a path, or `routePrefix` is the base itself
