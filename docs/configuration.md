@@ -395,13 +395,13 @@ a console capture. When the command ends, the capture is handed to `Yii3\Debug\C
 
 The Console panel is laid out like the Request panel: an overview with the command line, the exit code, the command
 name, the handler class, the duration, the user, the peak memory, and the working directory, the exception the command
-threw with the source locations it passed through, and the arguments by name and the options passed on the command
-line. The process environment, `$_SERVER`, and the command output are never captured. The capture is stored under the
-method `CONSOLE`. In History, the row is marked with `Yes` in the Console column, whose filter narrows the grid to
-console runs or to HTTP requests, and its Method cell stays empty; it shows the command line as its URL and the exit
-code as its status: `0` is shown as a success pill and any other code as a danger pill on a critical row. The IP column
-holds the name of the user the process runs as when `ext-posix` is available, and stays empty otherwise. Opening the
-row lands on the Console panel.
+threw with the source locations it passed through, and the arguments by name and the options passed on the command line.
+The process environment, `$_SERVER`, and the command output are never captured. The capture is stored under the method
+`CONSOLE`. In History, the row is marked with `Yes` in the Console column, whose filter narrows the grid to console runs
+or to HTTP requests, and its Method cell stays empty; it shows the command line as its URL and the exit code as its
+status: `0` is shown as a success pill and any other code as a danger pill on a critical row. The IP column holds the
+name of the user the process runs as when `ext-posix` is available, and stays empty otherwise. Opening the row lands on
+the Console panel.
 
 The command line is rebuilt from the bound input instead of the process arguments: the base name of the entry script,
 the registered command name, every argument, including the defaults of the arguments not passed, and each option passed

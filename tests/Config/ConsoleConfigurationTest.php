@@ -227,8 +227,7 @@ final class ConsoleConfigurationTest extends TestCase
         $listeners = new ListenerCollection();
 
         foreach (
-            PackageConfiguration::consoleEvents(PackageConfiguration::params(self::enabled()))
-            as $event => $entries
+            PackageConfiguration::consoleEvents(PackageConfiguration::params(self::enabled())) as $event => $entries
         ) {
             foreach (is_array($entries) ? $entries : [] as $entry) {
                 $service = is_array($entry) && is_string($entry[0] ?? null) ? $container->get($entry[0]) : null;

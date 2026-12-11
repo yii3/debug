@@ -122,8 +122,8 @@ any command the user does not want in History, to `yii3/debug.console.skipComman
 registered command name. The defaults skip `help`, `list`, `completion`, `_complete`, `serve`, and `queue:listen*`.
 
 Each captured command is a History row stored under the method `CONSOLE` and marked in the Console column, whose filter
-separates console runs from HTTP requests, with the redacted command line as its URL and the exit code as its status;
-it opens on the Console panel, laid out like Request. Arguments and options are redacted by name through the capture
+separates console runs from HTTP requests, with the redacted command line as its URL and the exit code as its status; it
+opens on the Console panel, laid out like Request. Arguments and options are redacted by name through the capture
 policy; the process environment and the command output are never stored. Only the outermost command of a nested run is
 captured; an unknown command name is not captured, while a command given an invalid option is captured with the error.
 Console and HTTP captures share storage and `historySize`; when the CLI user differs from the Web server user, the

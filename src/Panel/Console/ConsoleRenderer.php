@@ -289,7 +289,7 @@ final class ConsoleRenderer
 
         $lines[] = Code::tag()->html(
             $traceLine(['file' => $exception->getFile(),
-            'line' => $exception->getLine()]),
+                'line' => $exception->getLine()]),
         );
 
         $content = [];
