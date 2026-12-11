@@ -65,7 +65,7 @@ final class GridColumnRenderer implements FilterableColumnRendererInterface
     }
 
     /**
-     * Renders the filter cell, omitting it when the column declares no filter content.
+     * Renders the filter cell with its classes and inline style, omitting it when the column declares no filter content.
      *
      * @param GridColumn<array<array-key, mixed>|object> $column Column being rendered.
      * @param Cell $cell Cell to decorate.
@@ -80,7 +80,9 @@ final class GridColumnRenderer implements FilterableColumnRendererInterface
         }
 
         return $cell
+            ->addAttributes($column->filterStyle === null ? [] : ['style' => $column->filterStyle])
             ->addClass($column->class)
+            ->addClass($column->filterClass)
             ->content($column->filter)
             ->encode(false);
     }
@@ -100,7 +102,7 @@ final class GridColumnRenderer implements FilterableColumnRendererInterface
     }
 
     /**
-     * Applies the column classes and the pre-built header content to the header cell.
+     * Applies the column classes, the inline style, and the pre-built header content to the header cell.
      *
      * @param GridColumn<array<array-key, mixed>|object> $column Column being rendered.
      * @param Cell $cell Cell to decorate.
@@ -114,6 +116,7 @@ final class GridColumnRenderer implements FilterableColumnRendererInterface
 
         return $cell
             ->addAttributes($header instanceof SortHeader ? $header->attributes : [])
+            ->addAttributes($column->headerStyle === null ? [] : ['style' => $column->headerStyle])
             ->addClass($column->class)
             ->addClass($column->headerClass)
             ->content((string) $header)

@@ -1,6 +1,6 @@
 ---
 name: yii3-debug-integration
-description: Install, configure, or troubleshoot yii3/debug in a Yii 3 application, including Yii Config Plugin groups, DI providers, logger targets, middleware, storage, collectors, and request-level verification. Do not use for Yii 2 debug modules.
+description: Install, configure, or troubleshoot yii3/debug in a Yii 3 application, including Yii Config Plugin groups, DI providers, logger targets, middleware, storage, collectors, console command capture, and request-level verification. Do not use for Yii 2 debug modules.
 license: BSD-3-Clause
 metadata:
   source: https://github.com/yii3/debug
@@ -58,7 +58,9 @@ After rebuilding, inspect the application's merge plan and aggregate definitions
 - `di-web`: the extension registry built from application parameters;
 - `di-providers` and `di-providers-web`: the idempotent `DebugServiceProvider`;
 - `bootstrap`: optional database connection instrumentation;
-- `events-web`: deferred capture finalization and optional mail collection.
+- `events-web`: deferred capture finalization and optional mail collection;
+- `di-console` and `events-console`: the opt-in console command capture, empty until `yii3/debug.console.enabled` is
+  `true`.
 
 Ensure each intended runner loads aggregates containing `$params`, `$di` plus `$di-web`, one provider group,
 `$bootstrap`, and `$events-web`. Check the exact group names passed to the runner. Presence in `.merge-plan.php` proves
@@ -111,6 +113,22 @@ The default snapshot and mail paths are `@runtime/debug` and `@runtime/debug/mai
 resolve and that storage is writable outside the public Web root. Keep the loopback-only IP allowlist unless the user
 identifies another trusted development address. Never enable the debugger in production.
 
+## Capture console commands when asked
+
+Console capture is off by default. The standard `ConsoleApplicationRunner` already reads groups named `di-console` and
+`events-console`, so setting `yii3/debug.console.enabled` to `true` in the parameters the console runner loads is what
+turns it on; a runner given other group names must include both package groups. Add commands that run until stopped, and
+any command the user does not want in History, to `yii3/debug.console.skipCommands`; patterns accept `*` and match the
+registered command name. The defaults skip `help`, `list`, `completion`, `_complete`, `serve`, and `queue:listen*`.
+
+Each captured command is a History row stored under the method `CONSOLE` and marked in the Console column, whose filter
+separates console runs from HTTP requests, with the redacted command line as its URL and the exit code as its status;
+it opens on the Console panel, laid out like Request. Arguments and options are redacted by name through the capture
+policy; the process environment and the command output are never stored. Only the outermost command of a nested run is
+captured; an unknown command name is not captured, while a command given an invalid option is captured with the error.
+Console and HTTP captures share storage and `historySize`; when the CLI user differs from the Web server user, the
+default `0700`/`0600` modes hide the console captures from the debugger pages.
+
 ## Keep optional integrations in their owners
 
 The adapter owns the built-in collectors and framework wiring. `php-forge/debug` owns portable collector and panel
@@ -135,6 +153,8 @@ Keep these outcomes separate:
   middleware classes. Confirm the dispatcher and loader are decorated once and the logger owns the debug target.
 - **Functional request:** make an allowed HTML request, confirm toolbar injection, find the request in History, open it,
   and find a known non-sensitive entry in its Logs panel. JSON can be captured without toolbar injection.
+- **Console command (when enabled):** run a command that is not skipped, find its row marked in the Console column with
+  the exit code and a redacted command line, and confirm a skipped command leaves no row.
 - **Lifecycle and access:** confirm shutdown finalization, an unlisted client denial, and empty production integration.
 - **Optional provider behavior:** trigger the real component event and inspect its captured payload; panel presence is
   insufficient.

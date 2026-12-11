@@ -9,6 +9,7 @@ the aggregate groups loaded by each runner, the logger definition, and each midd
 - PHP 8.3 or later.
 - Composer and `yiisoft/config` 1.6 or later.
 - A Yii 3 HTTP application using `yiisoft/di` and an HTTP runner that loads Yii Config Plugin groups.
+- For the optional console command capture, `yiisoft/yii-console` with a console runner that loads the same groups.
 - Application-selected providers for the `yiisoft/router-implementation` and `yiisoft/db-implementation` virtual
   packages.
 - A writable runtime directory outside the public Web root.
@@ -43,6 +44,8 @@ The package declares these groups in `composer.json`:
 | `di-providers` / `di-providers-web` | Dispatcher and asset-loader decorators                  | Load the matching provider aggregate before resolution   |
 | `bootstrap`                         | Optional Yii DB connection instrumentation              | Include `$bootstrap` in the runner's bootstrap group     |
 | `events-web`                        | Deferred finalization and optional mail capture         | Include `$events-web` in the runner's Web event group    |
+| `di-console`                        | Console capture and its collectors, once enabled        | Load it in the console runner's definition group         |
+| `events-console`                    | Console command listeners, once enabled                 | Load it in the console runner's event group              |
 
 For an application with Site and API runners, compose each aggregate explicitly. The
 [application integration examples](examples.md#compose-the-runner-groups) show complete Site and API group definitions.
@@ -51,8 +54,12 @@ Pass those exact aggregate names to the corresponding `HttpApplicationRunner`. L
 provider groups is safe because its decorations are idempotent, but one provider aggregate per runner is enough.
 
 After rebuilding configuration, inspect the application's merge plan. It should list `yii3/debug` under `params`, `di`,
-`di-web`, one loaded provider group, `bootstrap`, and `events-web`. A merge-plan entry proves discovery only; it does
-not prove that the application runner consumes the aggregate.
+`di-web`, one loaded provider group, `bootstrap`, and `events-web`, and under `di-console` and `events-console`. A
+merge-plan entry proves discovery only; it does not prove that the application runner consumes the aggregate.
+
+The two console groups return an empty array until the application sets `yii3/debug.console.enabled` to `true`. The
+standard `ConsoleApplicationRunner` reads groups named `di-console` and `events-console` by default, so the switch is
+what makes the console capture opt-in. See [Capturing console commands](configuration.md#capturing-console-commands).
 
 The standard Yii HTTP runner applies `Yiisoft\Config\Modifier\ReverseMerge` to its event groups and then
 `Yiisoft\Config\Modifier\RecursiveMerge` to its parameter and event groups, including the nested groups. If a custom

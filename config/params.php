@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Yii3\Debug\Console\ConsoleCapture;
 use Yii3\Debug\Log\DebugLogTarget;
 use Yii3\Debug\Middleware\{DebugRouteMiddleware, RequestCaptureMiddleware};
 use Yii3\Debug\Profiling\DebugProfilerTarget;
@@ -19,6 +20,10 @@ return [
             'excessiveCallerThreshold' => null,
         ],
         'collectors' => [],
+        'console' => [
+            'enabled' => false,
+            'skipCommands' => ConsoleCapture::DEFAULT_SKIP_COMMANDS,
+        ],
         'panels' => [],
         'allowedIPs' => ['127.0.0.1', '::1'],
         'historySize' => 50,

@@ -124,9 +124,7 @@ final class EventPanelProvider
             The Events panel records PSR-14 objects sent through the configured debug dispatcher decorator, so this request completed without dispatching any.
             </p><p>
             Dispatch an application event to populate this view:
-            </p><pre class="yii-debug-empty-state-code">
-            $dispatcher-&gt;dispatch(new MyEvent());
-            </pre>
+            </p><pre class="yii-debug-empty-state-code">$dispatcher-&gt;dispatch(new MyEvent());</pre>
             </div>
             HTML,
         ];

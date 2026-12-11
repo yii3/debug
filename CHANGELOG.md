@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.1.4 Under development
 
+- feat: capture console commands in the built-in panel; update `debug-core` and `ui-awesome` for PHP `8.6`.
+
 ## 0.1.3 December 4, 2026
 
 - fix: serve debugger pages and build their URLs on the application base URL (`Subfolder` URI prefix or `@baseUrl` alias) for subfolder apps.

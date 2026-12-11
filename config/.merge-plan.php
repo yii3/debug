@@ -123,6 +123,9 @@ return [
             'yiisoft/log' => [
                 'config/events-console.php',
             ],
+            '/' => [
+                'events-console.php',
+            ],
         ],
         'widgets-themes' => [
             'yiisoft/yii-dataview' => [
@@ -163,6 +166,11 @@ return [
         'di-providers-web' => [
             '/' => [
                 'di-providers.php',
+            ],
+        ],
+        'di-console' => [
+            '/' => [
+                'di-console.php',
             ],
         ],
     ],

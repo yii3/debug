@@ -153,9 +153,7 @@ final class DebugPageRendererProvider
             <div>
             <strong>Panel capture failed.</strong><br><span>RuntimeException: Cache capture failed. in /app/src/CacheCollector.php:42</span>
             </div>
-            </div><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>[]</code>
-            </pre>
+            </div><pre class="yii-debug-panel-payload" tabindex="0"><code>[]</code></pre>
             </main>
             HTML,
         ];
@@ -173,14 +171,12 @@ final class DebugPageRendererProvider
             custom
             </h2>
             </div><span class="yii-debug-panel-heading-kind">JSON snapshot</span>
-            </header><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>{
+            </header><pre class="yii-debug-panel-payload" tabindex="0"><code>{
                 "url": "https://example.test/café",
                 "ids": [
                     1
                 ]
-            }</code>
-            </pre>
+            }</code></pre>
             </main>
             HTML,
         ];
@@ -198,9 +194,7 @@ final class DebugPageRendererProvider
             Request
             </h2>
             </div><span class="yii-debug-panel-heading-kind">JSON snapshot</span>
-            </header><pre class="yii-debug-panel-payload" tabindex="0">
-            <code>[]</code>
-            </pre>
+            </header><pre class="yii-debug-panel-payload" tabindex="0"><code>[]</code></pre>
             </main>
             HTML,
         ];

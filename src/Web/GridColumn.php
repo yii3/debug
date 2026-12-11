@@ -29,6 +29,9 @@ final readonly class GridColumn implements ColumnInterface
      * @param string|null $class CSS class shared by the header, filter, and body cells, or `null` for none.
      * @param string|null $headerClass Extra CSS class for the header cell only, or `null` for none.
      * @param string|null $bodyClass Extra CSS class for the body cells only, or `null` for none.
+     * @param string|null $headerStyle Inline style of the header cell, or `null` for none.
+     * @param string|null $filterClass Extra CSS class for the filter cell only, or `null` for none.
+     * @param string|null $filterStyle Inline style of the filter cell, or `null` for none.
      */
     public function __construct(
         public string|SortHeader $header,
@@ -38,6 +41,9 @@ final readonly class GridColumn implements ColumnInterface
         public string|null $class = null,
         public string|null $headerClass = null,
         public string|null $bodyClass = null,
+        public string|null $headerStyle = null,
+        public string|null $filterClass = null,
+        public string|null $filterStyle = null,
     ) {}
 
     /**

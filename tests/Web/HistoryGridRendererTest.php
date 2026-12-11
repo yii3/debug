@@ -14,6 +14,7 @@ use Yii3\Debug\Tests\Provider\HistoryGridRendererProvider;
 use Yii3\Debug\Web\{DebugUrlGenerator, HistoryGridRenderer};
 
 use function preg_match_all;
+use function str_replace;
 use function substr_count;
 
 /**
@@ -23,6 +24,127 @@ use function substr_count;
  */
 final class HistoryGridRendererTest extends TestCase
 {
+    public function testConsoleFilterNarrowsTheGridToConsoleRunsOrWebRequests(): void
+    {
+        $summaries = [
+            'console' => RequestSummary::create('console')
+                ->withRequest('yii app:sync', 'CONSOLE', 'developer', 2.0),
+            'web' => RequestSummary::create('web')
+                ->withRequest('/login', 'GET', '127.0.0.1', 1.0)
+                ->withResponse(200),
+        ];
+
+        self::assertSame(
+            [
+                ['console'],
+                ['web'],
+            ],
+            [
+                self::tags(HistoryGridRenderer::render($summaries, ['Debug' => ['console' => '1']], '/debug')),
+                self::tags(HistoryGridRenderer::render($summaries, ['Debug' => ['console' => '0']], '/debug')),
+            ],
+            'Console filter must split console runs from web requests.',
+        );
+    }
+
+    public function testConsoleRunsAreMarkedInTheirOwnColumn(): void
+    {
+        $summaries = [
+            'console' => RequestSummary::create('console')
+                ->withRequest('yii app:sync', 'CONSOLE', 'developer', 2.0),
+            'web' => RequestSummary::create('web')
+                ->withRequest('/login', 'GET', '127.0.0.1', 1.0)
+                ->withResponse(200),
+        ];
+
+        $html = self::flat(HistoryGridRenderer::render($summaries, ['per-page' => 'all'], '/debug'));
+
+        self::assertStringContainsString(
+            '<td class="yii-debug-col-num"></td>'
+            . '<td class="yii-debug-col-status yii-debug-col-num">'
+            . '<span class="yii-debug-badge yii-debug-status-2xx">0</span></td>'
+            . '<td class="yii-debug-col-num">No</td>'
+            . '<td class="yii-debug-col-num"><span class="yii-debug-badge yii-debug-badge-info">Yes</span></td>',
+            $html,
+            'Console row must leave Method empty and wear the Console badge.',
+        );
+        self::assertStringContainsString(
+            '<td class="yii-debug-col-num"><span class="yii-debug-method yii-debug-verb-get">GET</span></td>'
+            . '<td class="yii-debug-col-status yii-debug-col-num">'
+            . '<span class="yii-debug-badge yii-debug-status-2xx">200</span></td>'
+            . '<td class="yii-debug-col-num">No</td>'
+            . '<td class="yii-debug-col-num">No</td>',
+            $html,
+            'Web row must keep its verb and read No under Console.',
+        );
+        self::assertStringContainsString(
+            '<th scope="col" style="width: 86px; padding-inline: 6px; text-align: center;">'
+            . '<a href="/debug?per-page=all&amp;sort=method">Method</a></th>'
+            . '<th scope="col" style="text-align: center;" class="yii-debug-col-status">'
+            . '<a href="/debug?per-page=all&amp;sort=statusCode">Status</a></th>'
+            . '<th scope="col" style="width: 60px; padding-inline: 6px; text-align: center;">'
+            . '<a href="/debug?per-page=all&amp;sort=ajax">AJAX</a></th>'
+            . '<th scope="col" style="width: 66px; padding-inline: 6px; text-align: center;">Console</th>',
+            $html,
+            'Centered Method, Status, AJAX, and Console headers must follow one another.',
+        );
+        self::assertStringContainsString(
+            '<td style="padding-inline: 3px;" class="yii-debug-col-num">'
+            . '<select class="yii-debug-select" name="Debug[method]" aria-label="Filter by Method">'
+            . '<option selected></option><option value="GET">GET</option><option value="POST">POST</option>'
+            . '<option value="PUT">PUT</option><option value="PATCH">PATCH</option>'
+            . '<option value="DELETE">DELETE</option><option value="HEAD">HEAD</option>'
+            . '<option value="OPTIONS">OPTIONS</option></select></td>',
+            $html,
+            'Method filter must list HTTP verbs only.',
+        );
+        self::assertStringContainsString(
+            '<td class="yii-debug-col-status yii-debug-col-num">'
+            . '<input class="yii-debug-input" name="Debug[statusCode]" type="text" aria-label="Filter by Status"></td>'
+            . '<td style="padding-inline: 3px;" class="yii-debug-col-num">'
+            . '<select class="yii-debug-select" name="Debug[ajax]" aria-label="Filter by AJAX">'
+            . '<option selected></option><option value="0">No</option><option value="1">Yes</option></select></td>'
+            . '<td style="padding-inline: 3px;" class="yii-debug-col-num">'
+            . '<select class="yii-debug-select" name="Debug[console]" aria-label="Filter by Console">'
+            . '<option selected></option><option value="0">No</option><option value="1">Yes</option></select></td>',
+            $html,
+            'Console filter must follow the AJAX filter in the same style.',
+        );
+    }
+
+    public function testConsoleRunsShowTheirExitCodeAndFlagFailures(): void
+    {
+        $summaries = [
+            'failed' => RequestSummary::create('failed')
+                ->withRequest('yii app:import', 'CONSOLE', 'developer', 3.0)
+                ->withResponse(1),
+            'succeeded' => RequestSummary::create('succeeded')
+                ->withRequest('yii app:sync', 'CONSOLE', 'developer', 2.0),
+            'redirected' => RequestSummary::create('redirected')
+                ->withRequest('/login', 'GET', '127.0.0.1', 1.0)
+                ->withResponse(302),
+        ];
+
+        $html = HistoryGridRenderer::render($summaries, ['per-page' => 'all'], '/debug');
+
+        preg_match_all('/<td class="yii-debug-col-status yii-debug-col-num">(<span.*?)<\/td>/', $html, $cells);
+
+        self::assertSame(
+            [
+                '<span class="yii-debug-badge yii-debug-status-5xx">1</span>',
+                '<span class="yii-debug-badge yii-debug-status-2xx">0</span>',
+                '<span class="yii-debug-badge yii-debug-status-3xx">302</span>',
+            ],
+            $cells[1],
+            'Console runs must show their exit code as success or danger, requests their status class.',
+        );
+        self::assertSame(
+            ['failed'],
+            self::criticalTags($html),
+            'Only a non-zero exit code must flag a console row.',
+        );
+    }
+
     public function testFiltersAndCurrentPageHaveAccessibleNames(): void
     {
         $html = HistoryGridRenderer::render(
@@ -34,7 +156,16 @@ final class HistoryGridRendererTest extends TestCase
         preg_match_all('/aria-label="Filter by ([^"]+)"/', $html, $matches);
 
         self::assertSame(
-            ['ID', 'IP', 'Mail count', 'Method', 'Status', 'AJAX', 'URL'],
+            [
+                'ID',
+                'IP',
+                'Mail count',
+                'Method',
+                'Status',
+                'AJAX',
+                'Console',
+                'URL',
+            ],
             $matches[1],
             'Every History filter must expose an accessible name.',
         );
@@ -87,7 +218,10 @@ final class HistoryGridRendererTest extends TestCase
             'Column must expose a named filter.',
         );
         self::assertSame(
-            ['two', 'one'],
+            [
+                'two',
+                'one',
+            ],
             self::tags(
                 HistoryGridRenderer::render(
                     $summaries,
@@ -98,7 +232,11 @@ final class HistoryGridRendererTest extends TestCase
             'A numeric comparison must narrow the captures.',
         );
         self::assertSame(
-            ['none', 'one', 'two'],
+            [
+                'none',
+                'one',
+                'two',
+            ],
             self::tags(HistoryGridRenderer::render($summaries, ['per-page' => 'all', 'sort' => 'mailCount'], '/debug')),
             'Ascending order must lead with the lower count.',
         );
@@ -111,7 +249,11 @@ final class HistoryGridRendererTest extends TestCase
     public function testMalformedSortKeepsNewestFirstOrder(array $query): void
     {
         self::assertSame(
-            ['missing', 'long', 'short'],
+            [
+                'missing',
+                'long',
+                'short',
+            ],
             self::tags(HistoryGridRenderer::render($this->summaries(), $query, '/debug')),
             'Invalid sort input must safely use newest-first order.',
         );
@@ -126,12 +268,20 @@ final class HistoryGridRendererTest extends TestCase
         $summaries = $this->summaries();
 
         self::assertSame(
-            ['short', 'long', 'missing'],
+            [
+                'short',
+                'long',
+                'missing',
+            ],
             self::tags(HistoryGridRenderer::render($summaries, ['sort' => $attribute, 'per-page' => 'all'], '/debug')),
             'Ascending metrics must keep unavailable values last.',
         );
         self::assertSame(
-            ['long', 'short', 'missing'],
+            [
+                'long',
+                'short',
+                'missing',
+            ],
             self::tags(
                 HistoryGridRenderer::render($summaries, ['sort' => "-{$attribute}", 'per-page' => 'all'], '/debug'),
             ),
@@ -229,7 +379,10 @@ final class HistoryGridRendererTest extends TestCase
             'A numeric comparison must narrow the captures.',
         );
         self::assertSame(
-            ['calm', 'busy'],
+            [
+                'calm',
+                'busy',
+            ],
             self::tags(
                 HistoryGridRenderer::render(
                     $summaries,
@@ -241,7 +394,10 @@ final class HistoryGridRendererTest extends TestCase
             'Ascending order must lead with the lower count.',
         );
         self::assertSame(
-            ['busy', 'calm'],
+            [
+                'busy',
+                'calm',
+            ],
             self::tags(
                 HistoryGridRenderer::render(
                     $summaries,
@@ -293,12 +449,18 @@ final class HistoryGridRendererTest extends TestCase
         $summaries = $this->comparableSummaries();
 
         self::assertSame(
-            ['alpha', 'beta'],
+            [
+                'alpha',
+                'beta',
+            ],
             self::tags(HistoryGridRenderer::render($summaries, ['sort' => $attribute], '/debug')),
             'Ascending order must lead with the lower value.',
         );
         self::assertSame(
-            ['beta', 'alpha'],
+            [
+                'beta',
+                'alpha',
+            ],
             self::tags(HistoryGridRenderer::render($summaries, ['sort' => "-{$attribute}"], '/debug')),
             'Descending order must lead with the higher value.',
         );
@@ -323,7 +485,7 @@ final class HistoryGridRendererTest extends TestCase
             'Unmatched filters must not display unrelated captures.',
         );
         self::assertStringContainsString(
-            '<td colspan="11" class="yii-debug-muted">No requests match the current filters.</td>',
+            '<td colspan="12" class="yii-debug-muted">No requests match the current filters.</td>',
             $html,
             'An empty result must be explained in a muted cell.',
         );
@@ -378,6 +540,14 @@ final class HistoryGridRendererTest extends TestCase
     private function dbPanel(): DbPanel
     {
         return (new DbPanel(new DbExplain(), new DebugUrlGenerator(), Trace::create()))->withThresholds(10, 5);
+    }
+
+    /**
+     * Returns the markup on one line, so cells written across lines compare as one fragment.
+     */
+    private static function flat(string $html): string
+    {
+        return str_replace("\n", '', $html);
     }
 
     /**

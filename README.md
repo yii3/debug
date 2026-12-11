@@ -157,6 +157,11 @@ chip for Configuration and the PHP chip for PHP info. Switch between light and d
 Open `/debug` to browse retained requests. Select two captures in History to compare request metrics and panel changes,
 then open either capture for its details. Comparison shows structural counts without exposing panel values.
 
+Console commands are captured too once the application sets `yii3/debug.console.enabled` to `true` for its console
+runner: each run appears in History marked in the Console column, with its redacted command line and its exit code, and
+opens on the Console panel. See
+[Capturing console commands](https://github.com/yii3/debug/blob/main/docs/configuration.md#capturing-console-commands).
+
 ## Configuration
 
 The debugger runs with its default options out of the box. See the
