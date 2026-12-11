@@ -7,7 +7,7 @@ namespace Yii3\Debug\Tests\Console;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Collector\CollectorCoordinator;
 use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore, StorageException};
-use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
+use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, RequiresOperatingSystemFamily};
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Application;
@@ -315,6 +315,7 @@ final class ConsoleCaptureTest extends TestCase
         );
     }
 
+    #[RequiresOperatingSystemFamily('Linux')]
     public function testProcessOwnerIsEmptyWhenTheUserIsUnknown(): void
     {
         MockerState::addCondition(
@@ -430,6 +431,7 @@ final class ConsoleCaptureTest extends TestCase
         );
     }
 
+    #[RequiresOperatingSystemFamily('Linux')]
     public function testSucceededCommandIsWrittenWithItsRedactedInput(): void
     {
         $application = self::application($this->consoleCapture());
