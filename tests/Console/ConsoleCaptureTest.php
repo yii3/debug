@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Tests\Console;
 
+use PDOException;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Collector\CollectorCoordinator;
 use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore, StorageException};
@@ -40,6 +41,7 @@ use function array_values;
 use function file_get_contents;
 use function getcwd;
 use function glob;
+use function is_string;
 use function microtime;
 use function posix_geteuid;
 use function posix_getpwuid;
@@ -288,6 +290,63 @@ final class ConsoleCaptureTest extends TestCase
             2,
             $this->snapshot()->exitCode,
             'Console panel must receive the code the application returned.',
+        );
+    }
+
+    #[DataProviderExternal(ConsoleCaptureProvider::class, 'errorExitCodes')]
+    public function testFailedCommandKeepsTheApplicationExitCodeAfterTermination(int|string|null $code, int $expected): void
+    {
+        $capture = $this->consoleCapture();
+        $application = ConsoleApplicationFactory::create(
+            [
+                ConsoleCommandEvent::class => [$capture->onCommand(...)],
+                ConsoleErrorEvent::class => [
+                    $capture->onError(...),
+                    static function (ConsoleErrorEvent $event) use ($code): void {
+                        if (is_string($code)) {
+                            $event->setError(
+                                new class ($code) extends PDOException {
+                                    public function __construct(string $code)
+                                    {
+                                        parent::__construct('Driver error.');
+
+                                        $this->code = $code;
+                                    }
+                                },
+                            );
+                        } elseif ($code !== null) {
+                            $event->setExitCode($code);
+                        }
+                    },
+                ],
+                ConsoleTerminateEvent::class => [
+                    $capture->onTerminate(...),
+                    static function (ConsoleTerminateEvent $event): void {
+                        $event->setExitCode(2);
+                    },
+                ],
+            ],
+            [new FailingCommandStub()],
+        );
+
+        $returned = $application->run(self::input('app:fail'), new BufferedOutput());
+
+        $this->deferredCapture->finalize();
+
+        self::assertSame(
+            $expected,
+            $returned,
+            'Only a suppressed error lets the terminate listener decide the return code.',
+        );
+        self::assertSame(
+            [['yii app:fail', $returned]],
+            $this->rows(),
+            'History must report the actual application result.',
+        );
+        self::assertSame(
+            $returned,
+            $this->snapshot()->exitCode,
+            'The Console panel must match the application result.',
         );
     }
 

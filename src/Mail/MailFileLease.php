@@ -7,7 +7,6 @@ namespace Yii3\Debug\Mail;
 use function basename;
 use function bin2hex;
 use function fclose;
-use function glob;
 use function min;
 use function random_bytes;
 use function unlink;
@@ -16,6 +15,7 @@ use const DIRECTORY_SEPARATOR;
 use const LOCK_EX;
 use const LOCK_NB;
 use const LOCK_SH;
+use const PHP_INT_MIN;
 
 /**
  * Keeps the `.eml` files a process stores for a capture it has not written yet from being reconciled by any process.
@@ -98,12 +98,17 @@ final class MailFileLease
     {
         $paths = glob($this->directory . DIRECTORY_SEPARATOR . '*' . self::EXTENSION);
 
+        if ($paths === false) {
+            // Without the lease list no file can safely be reclaimed.
+            return PHP_INT_MIN;
+        }
+
         $reclaimable = $cutoff;
 
-        foreach ($paths === false ? [] : $paths as $path) {
+        foreach ($paths as $path) {
             $start = (int) basename($path);
 
-            if (self::isHeld($path)) {
+            if (self::isProtected($path)) {
                 $reclaimable = min($reclaimable, $start - 1);
             } elseif ($start <= $cutoff) {
                 @unlink($path);
@@ -130,18 +135,18 @@ final class MailFileLease
     }
 
     /**
-     * Returns whether a running process still holds a lease file.
+     * Checks whether a lease may still protect files, including when its lock cannot be inspected.
      *
      * @param string $path Path of the lease file.
      *
-     * @return bool `true` when another handle keeps the file locked; `false` when it is unlocked or cannot be opened.
+     * @return bool `false` only when a shared lock confirms that the lease is no longer held.
      */
-    private static function isHeld(string $path): bool
+    private static function isProtected(string $path): bool
     {
         $handle = @fopen($path, 'r');
 
         if ($handle === false) {
-            return false;
+            return true;
         }
 
         try {

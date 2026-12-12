@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Mail;
 
+use Closure;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Yii3\Debug\Exception\Message;
@@ -65,28 +66,55 @@ final readonly class MailFileStore
     }
 
     /**
-     * Deletes aged `.eml` files no retained capture refers to, once the capture of this process was written.
+     * Freezes the files and the lease cutoff before publishing a capture.
      *
-     * The lease of this process ends first, because the committed manifest now refers to its files. A file stored while
-     * another running process holds its lease is kept whatever its age, and the grace period keeps a file stored by a
-     * concurrent capture that could not take one. A file that cannot be deleted stays for the next reconciliation.
+     * A concurrent capture still writing when its lease is checked protects its files through the cutoff. If it
+     * already released its lease after committing, its files are covered by the manifest published next.
+     *
+     * @return Closure(iterable<string>): void Cleanup to run with the file names in the committed manifest.
+     */
+    public function prepareReconciliation(): Closure
+    {
+        $paths = glob($this->path . DIRECTORY_SEPARATOR . '*.eml');
+
+        $cutoff = $this->lease->cutoff(time() - self::ORPHAN_GRACE_PERIOD);
+
+        return function (iterable $referencedFiles) use ($paths, $cutoff): void {
+            $this->lease->release();
+
+            $referenced = array_flip([...$referencedFiles]);
+
+            foreach ($paths === false ? [] : $paths as $path) {
+                if (isset($referenced[basename($path)])) {
+                    continue;
+                }
+
+                $modified = @filemtime($path);
+
+                if ($modified !== false && $modified <= $cutoff) {
+                    @unlink($path);
+                }
+            }
+        };
+    }
+
+    /**
+     * Reconciles a directory against a known set of references. Concurrent writers must prepare the scan before
+     * committing with {@see prepareReconciliation()}.
      *
      * @param iterable<string> $referencedFiles File names referenced by the committed manifest.
      */
     public function reconcile(iterable $referencedFiles): void
     {
+        ($this->prepareReconciliation())($referencedFiles);
+    }
+
+    /**
+     * Ends protection for an abandoned capture without deleting files a committed capture may still reference.
+     */
+    public function releaseLease(): void
+    {
         $this->lease->release();
-
-        $referenced = array_flip([...$referencedFiles]);
-        $paths = glob($this->path . DIRECTORY_SEPARATOR . '*.eml');
-
-        $cutoff = $this->lease->cutoff(time() - self::ORPHAN_GRACE_PERIOD);
-
-        foreach ($paths === false ? [] : $paths as $path) {
-            if (!isset($referenced[basename($path)]) && @filemtime($path) <= $cutoff) {
-                @unlink($path);
-            }
-        }
     }
 
     /**

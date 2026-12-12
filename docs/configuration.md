@@ -392,7 +392,9 @@ collectors: Logs, Events, Profiling, Database, Console, Mail when `yiisoft/maile
 collectors the application registers under `collectors`. The Request, User, and Asset Bundles collectors are not part of
 a console capture. When the command ends, the capture is handed to `Yii3\Debug\Capture\DeferredCapture` and written when
 `yiisoft/yii-console` dispatches its `ApplicationShutdown` event, after the logger flush of the console terminate event.
-The exit code is read when the capture is written, so a code that a later terminate listener sets is the one stored.
+When Symfony rethrows an error after termination, the capture uses the exit code derived from the exception. For
+normal completion or a suppressed error, it reads the terminate event when the capture is written, after later
+listeners have had a chance to change the exit code.
 
 The Console panel is laid out like the Request panel: an overview with the command line, the exit code, the command
 name, the handler class, the duration, the user, the peak memory, and the working directory, the exception the command
@@ -455,10 +457,10 @@ needed.
   which the `yiisoft/mailer-symfony` definition gets through autowiring. With that adapter installed, the body, headers,
   and stored file come from the Symfony email it sends, as in the Yii2 debugger. Each message is stored under
   `storage.mailPath`, downloaded from `{routePrefix}/download-mail?file=<name>`, and deleted when its capture leaves the
-  history. A file no retained capture refers to is deleted once it is a day old, unless the process that stored it is
-  still running that capture: such a process keeps an empty `.lease` file locked in the same directory until its capture
-  is written, however long a console command runs, and a lease left by a process that died is deleted a day after it was
-  taken.
+  history. Each process holds an empty `.lease` file locked until its capture is published or abandoned. Before
+  publishing, the writer lists the mail files and checks which leases still protect them. After publication it deletes
+  unprotected files at least a day old that the committed manifest does not reference. A lease that cannot be inspected
+  still protects its files. An unlocked lease left by a dead process is removed once it is a day old.
 - `Yiisoft\User\CurrentUser` is read by `Yii3\Debug\Collector\UserCollector` when `yiisoft/user` is installed; without
   it the User collector is not registered and the User panel never appears, and a container that defines no current user
   records nothing. The identity is read when the response leaves the application, before the session closes. A guest

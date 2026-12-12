@@ -10,6 +10,19 @@ namespace Yii3\Debug\Tests\Provider;
 final class ConsoleCaptureProvider
 {
     /**
+     * @return iterable<string, array{int|string|null, int}>
+     */
+    public static function errorExitCodes(): iterable
+    {
+        yield 'original exception' => [null, 1];
+        yield 'positive exception code' => [7, 7];
+        yield 'negative exception code' => [-1, 1];
+        yield 'numeric driver code' => ['9', 9];
+        yield 'non-numeric driver code' => ['42S02', 1];
+        yield 'suppressed error' => [0, 2];
+    }
+
+    /**
      * @return iterable<string, array{array{type: int, message: string, file: string, line: int}|null, int}>
      */
     public static function lastErrors(): iterable

@@ -9,6 +9,7 @@ use PHPForge\Debug\Helper\SensitiveDataRedactor;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\{InputInterface, InputOption};
 
+use function array_unique;
 use function explode;
 use function implode;
 use function is_array;
@@ -178,7 +179,7 @@ final readonly class CommandInvocation
         foreach ($options as $option) {
             $shortcut = $option->getShortcut();
 
-            foreach ($shortcut === null ? [] : explode('|', $shortcut) as $alias) {
+            foreach ($shortcut === null ? [] : array_unique(explode('|', $shortcut)) as $alias) {
                 $spelling = $prefix . $alias;
 
                 if ($input->hasParameterOption($spelling, true)) {

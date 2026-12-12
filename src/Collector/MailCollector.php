@@ -166,6 +166,16 @@ final class MailCollector implements CollectorInterface
     }
 
     /**
+     * Prepares the mail scan before the snapshot store publishes the next manifest.
+     *
+     * @return Closure(iterable<string>): void Cleanup receiving the committed file names.
+     */
+    public function prepareFileReconciliation(): Closure
+    {
+        return $this->files->prepareReconciliation();
+    }
+
+    /**
      * Deletes aged `.eml` files no retained capture refers to.
      *
      * @param iterable<string> $referencedFiles File names referenced by the committed manifest.
@@ -190,6 +200,8 @@ final class MailCollector implements CollectorInterface
      */
     public function shutdown(): void
     {
+        $this->files->releaseLease();
+
         $this->started = false;
         $this->messages = [];
         $this->storedFiles = [];

@@ -103,6 +103,10 @@ final class MockerExtension implements Extension
                 ],
                 [
                     'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'glob',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
                     'name' => 'time',
                 ],
             ],

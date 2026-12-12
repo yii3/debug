@@ -18,6 +18,9 @@ use function glob;
 use function is_resource;
 use function mkdir;
 
+use const DIRECTORY_SEPARATOR;
+use const PHP_INT_MIN;
+
 /**
  * Unit tests for {@see MailFileLease} marking the `.eml` files of a capture in progress for every process.
  */
@@ -162,7 +165,7 @@ final class MailFileLeaseTest extends TestCase
         );
     }
 
-    public function testCutoffTreatsALeaseThatCannotBeOpenedAsEnded(): void
+    public function testCutoffProtectsAnUnreadableLeaseUntilItCanBeChecked(): void
     {
         $this->startAt(3_000);
 
@@ -181,9 +184,30 @@ final class MailFileLeaseTest extends TestCase
         );
 
         self::assertSame(
-            2_000,
-            (new MailFileLease($this->mail))->cutoff(2_000),
-            'An unreadable lease must not move the cutoff.',
+            2_999,
+            (new MailFileLease($this->mail))->cutoff(5_000),
+            'An unreadable lease must protect files stored since it started.',
+        );
+        self::assertCount(
+            1,
+            $this->leases(),
+            'An unreadable lease must remain available for a later check.',
+        );
+    }
+
+    public function testCutoffProtectsEveryFileWhenLeasesCannotBeListed(): void
+    {
+        MockerState::addCondition(
+            'Yii3\\Debug\\Mail',
+            'glob',
+            [$this->mail . DIRECTORY_SEPARATOR . '*.lease'],
+            false,
+        );
+
+        self::assertSame(
+            PHP_INT_MIN,
+            (new MailFileLease($this->mail))->cutoff(5_000),
+            'A failed scan must not be treated as an empty list of leases.',
         );
     }
 
@@ -191,7 +215,7 @@ final class MailFileLeaseTest extends TestCase
     {
         self::assertSame(
             1_234,
-            (new MailFileLease("{$this->root}/missing"))->cutoff(1_234),
+            (new MailFileLease($this->mail))->cutoff(1_234),
             'Cutoff must be unchanged.',
         );
     }

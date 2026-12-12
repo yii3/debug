@@ -21,7 +21,9 @@ use function fnmatch;
 use function is_array;
 use function is_float;
 use function is_int;
+use function is_numeric;
 use function is_string;
+use function max;
 use function memory_get_peak_usage;
 use function microtime;
 use function str_replace;
@@ -60,7 +62,7 @@ final class ConsoleCapture
     /**
      * Command being captured with the summary its capture is written for, or `null` while nothing is captured.
      *
-     * @var array{command: Command, summary: Closure(int): RequestSummary}|null
+     * @var array{command: Command, error?: ConsoleErrorEvent, summary: Closure(int): RequestSummary}|null
      */
     private array|null $active = null;
     /**
@@ -167,16 +169,17 @@ final class ConsoleCapture
             return;
         }
 
+        $this->active['error'] = $event;
+
         $this->collector()?->collectError($event->getError());
     }
 
     /**
      * Hands the capture of the outermost command to the shutdown phase once the command ended.
      *
-     * The exit code is read from the event when the capture is written, after every terminate listener ran, so a code
-     * a later listener sets becomes the status code of the manifest row, as the console application returns it. The
-     * PHP shutdown fallback reads it the same way, for example after a signal stopped the command and the console
-     * application exited with the code of the event.
+     * Symfony rethrows an unsuppressed error after termination and derives the result from the exception code.
+     * Otherwise the result comes from the terminate event, read when writing the capture so later listeners can
+     * still change it.
      *
      * @param ConsoleTerminateEvent $event Event the console application dispatches after a command ran.
      *
@@ -198,9 +201,17 @@ final class ConsoleCapture
 
         $this->active = null;
 
+        $error = $active['error'] ?? null;
+        $failureCode = null;
+
+        if ($error !== null && $error->getExitCode() !== 0) {
+            $code = $error->getError()->getCode();
+            $failureCode = is_numeric($code) ? max(1, (int) $code) : 1;
+        }
+
         $this->deferredCapture->disarm();
         $this->deferredCapture->defer(
-            $this->finalizer(static fn(): RequestSummary => $active['summary']($event->getExitCode())),
+            $this->finalizer(static fn(): RequestSummary => $active['summary']($failureCode ?? $event->getExitCode())),
         );
     }
 

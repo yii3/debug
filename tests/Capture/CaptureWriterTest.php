@@ -19,8 +19,12 @@ use Yiisoft\Mailer\Event\AfterSend;
 use Yiisoft\Mailer\Message;
 
 use function array_keys;
+use function file_put_contents;
+use function glob;
 use function time;
 use function touch;
+
+use const DIRECTORY_SEPARATOR;
 
 /**
  * Unit tests for {@see CaptureWriter} writing a capture with or without collectors, rotating the history, and keeping
@@ -108,6 +112,77 @@ final class CaptureWriterTest extends TestCase
         self::assertFileExists(
             "{$this->root}/mail/{$file}",
             'The recorded file must remain downloadable.',
+        );
+    }
+
+    public function testWriteKeepsTheMailOfACommandPublishedDuringTheLeaseScan(): void
+    {
+        $store = $this->store();
+
+        $mail = "{$this->root}/mail";
+
+        $start = time() - 90_000;
+
+        MockerState::addCondition(
+            'Yii3\\Debug\\Mail',
+            'time',
+            [],
+            $start,
+        );
+
+        $command = new MailCollector(new MailFileStore($mail));
+        $commandWriter = new CaptureWriter($store, new ToolbarOptions(), new CollectorCoordinator([$command]));
+
+        $command->startup();
+        $command->collect(new AfterSend(new Message(from: 'a@example.com', to: 'b@example.com', textBody: 'Body')));
+
+        $file = $command->mailFiles()[0] ?? '';
+
+        touch("{$mail}/{$file}", $start);
+        file_put_contents("{$mail}/orphan.eml", 'orphan');
+        touch("{$mail}/orphan.eml", $start - 1);
+
+        // Publish the command and release its lease just before the request enumerates the leases.
+        $publishing = false;
+
+        MockerState::addCondition(
+            'Yii3\\Debug\\Mail',
+            'glob',
+            [$mail . DIRECTORY_SEPARATOR . '*.lease'],
+            static function (string $pattern) use (&$publishing, $commandWriter): array|false {
+                if (!$publishing) {
+                    $publishing = true;
+
+                    $commandWriter->write(RequestSummary::create('command'));
+                }
+
+                return glob($pattern);
+            },
+        );
+
+        $request = new CollectorCoordinator([new MailCollector(new MailFileStore($mail))]);
+
+        $request->startup();
+
+        (new CaptureWriter($store, new ToolbarOptions(), $request))->write(RequestSummary::create('request'));
+
+        self::assertSame(
+            [$file],
+            $store->loadManifest()['command']->mailFiles ?? null,
+            'The command must have published the file during the scan.',
+        );
+        self::assertFileExists(
+            "{$mail}/{$file}",
+            'A mail file protected first by a lease and then by the manifest must survive.',
+        );
+        self::assertFileDoesNotExist(
+            "{$mail}/orphan.eml",
+            'Reconciliation must still remove a genuinely abandoned file.',
+        );
+        self::assertSame(
+            [],
+            glob("{$mail}/*.lease"),
+            'Both published captures must have released their leases.',
         );
     }
 

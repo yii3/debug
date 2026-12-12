@@ -69,6 +69,10 @@ final readonly class CaptureWriter
         }
 
         try {
+            if ($mailCollector instanceof MailCollector) {
+                $reconcile = $mailCollector->prepareFileReconciliation();
+            }
+
             $result = $this->store->writeSnapshotResult($snapshot, $this->options->historySize);
         } catch (Throwable $failure) {
             if ($mailCollector instanceof MailCollector) {
@@ -91,7 +95,7 @@ final readonly class CaptureWriter
                 }
             }
 
-            $mailCollector->reconcileFiles($referencedFiles);
+            $reconcile($referencedFiles);
         }
     }
 }

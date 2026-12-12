@@ -7,7 +7,7 @@ namespace Yii3\Debug\Tests\Console;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPUnit\Framework\Attributes\{DataProviderExternal, Group};
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Console\Input\{ArgvInput, ArrayInput, InputInterface};
+use Symfony\Component\Console\Input\{ArgvInput, ArrayInput, InputInterface, InputOption};
 use Yii3\Debug\Console\CommandInvocation;
 use Yii3\Debug\Tests\Provider\CommandInvocationProvider;
 use Yii3\Debug\Tests\Support\ConsoleApplicationFactory;
@@ -46,6 +46,42 @@ final class CommandInvocationTest extends TestCase
             $commandLine,
             self::invocation(new ArgvInput(['yii', ...$arguments]))->commandLine,
             'Command line must be rebuilt from the bound input.',
+        );
+    }
+
+    public function testDuplicateAliasesVisitTheNextCombinedShortcutOnce(): void
+    {
+        $command = new GreetCommandStub();
+
+        $command->addOption('example', 'x|x', InputOption::VALUE_NONE);
+
+        $input = new class (['yii', '-xt1'], $command->getDefinition()) extends ArgvInput {
+            public int $visits = 0;
+
+            /**
+             * @param string|array<array-key, mixed> $values
+             */
+            public function hasParameterOption(string|array $values, bool $onlyParams = false): bool
+            {
+                if ($values === '-xt') {
+                    $this->visits++;
+                }
+
+                return parent::hasParameterOption($values, $onlyParams);
+            }
+        };
+
+        $invocation = CommandInvocation::fromInput($command, $input, new CapturePolicy());
+
+        self::assertSame(
+            ['times' => '1', 'example' => true],
+            $invocation->options,
+            'Both combined options must be retained in definition order.',
+        );
+        self::assertSame(
+            1,
+            $input->visits,
+            'Repeated aliases must not repeat the same prefix search.',
         );
     }
 
