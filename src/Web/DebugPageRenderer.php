@@ -30,6 +30,7 @@ use function array_keys;
 use function array_search;
 use function count;
 use function dirname;
+use function in_array;
 use function is_string;
 use function json_encode;
 use function rawurlencode;
@@ -638,7 +639,8 @@ final class DebugPageRenderer
      * @param string $title Card heading.
      * @param bool $isCursor Whether the navigator buttons act as a grid cursor.
      * @param string $cursorInitTag Capture the cursor lands on; empty to start at the newest one.
-     * @param string $panelId Panel the navigator buttons keep open.
+     * @param string $panelId Panel the navigator buttons keep open; from Request or Console they open the automatic
+     * panel, so moving between HTTP and console captures lands on the one each capture holds.
      *
      * @return SidebarSnapshot Snapshot card view-model.
      */
@@ -650,7 +652,7 @@ final class DebugPageRenderer
         string $cursorInitTag = '',
         string $panelId = 'config',
     ): SidebarSnapshot {
-        $navigationPanelId = $panelId === 'request' ? 'auto' : $panelId;
+        $navigationPanelId = in_array($panelId, ['request', 'console'], true) ? 'auto' : $panelId;
 
         $tags = array_keys($manifest);
         $requestCount = count($tags);

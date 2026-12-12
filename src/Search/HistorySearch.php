@@ -6,6 +6,7 @@ namespace Yii3\Debug\Search;
 
 use PHPForge\Debug\Data\{FilterEngine, FilterPrefix, QueryInput};
 use PHPForge\Debug\View\History\HistoryRow;
+use Yii3\Debug\Panel\Console\ConsoleColumn;
 
 use function array_filter;
 
@@ -21,6 +22,8 @@ final readonly class HistorySearch
 
     /**
      * Keeps only the captures matching every active filter.
+     *
+     * The `console` filter keeps the console runs for `'1'` and the other captures for `'0'`.
      *
      * @param list<HistoryRow> $rows Captured requests to filter.
      *
@@ -45,7 +48,7 @@ final readonly class HistorySearch
         $engine->addCondition('sqlCount', $this->activeFilters['sqlCount'] ?? null);
         $engine->addCondition('mailCount', $this->activeFilters['mailCount'] ?? null);
 
-        return $engine->filter($rows);
+        return ConsoleColumn::filter($engine->filter($rows), $this->activeFilters['console'] ?? '');
     }
 
     /**

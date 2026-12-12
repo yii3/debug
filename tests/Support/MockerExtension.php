@@ -12,10 +12,15 @@ use ReflectionClass;
 use Xepozz\InternalMocker\{Mocker, MockerState};
 
 /**
- * Replaces native functions in selected source namespaces for deterministic time-dependent tests.
+ * Replaces native functions in selected source namespaces for deterministic clock, environment, and file lock readings.
  */
 final class MockerExtension implements Extension
 {
+    /**
+     * Whether the function mocks were already loaded in this process.
+     */
+    private static bool $loaded = false;
+
     /**
      * Registers subscribers that initialize and reset native function mocks.
      *
@@ -53,15 +58,56 @@ final class MockerExtension implements Extension
     }
 
     /**
-     * Loads native function stubs for selected source namespaces.
+     * Loads native function stubs for selected source namespaces once per process.
+     *
+     * PHPUnit starts a test suite for every data-provided test as well, so loading again would save the conditions a
+     * previous test left as the clean state every later test is reset to.
      */
     public static function load(): void
     {
+        if (self::$loaded) {
+            return;
+        }
+
+        self::$loaded = true;
+
         (new Mocker(stubPath: __DIR__ . '/mocker-stubs.php'))->load(
             [
                 [
                     'namespace' => 'Yii3\\Debug\\Collector',
                     'name' => 'hrtime',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Console',
+                    'name' => 'error_get_last',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Console',
+                    'name' => 'function_exists',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Console',
+                    'name' => 'getcwd',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Console',
+                    'name' => 'posix_getpwuid',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'flock',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'fopen',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'glob',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'time',
                 ],
             ],
         );

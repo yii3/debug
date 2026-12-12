@@ -162,6 +162,45 @@ new HttpApplicationRunner(
 Set `APP_ENV=dev` independently; the `environment` argument selects Yii Config Plugin overlays and does not enable the
 debugger by itself.
 
+## Capture console commands
+
+The `yiisoft/app` template already composes the console groups the standard `ConsoleApplicationRunner` reads, and the
+package `di-console` and `events-console` groups merge into them:
+
+```php
+'params-console' => ['$params', 'console/params.php'],
+'di-console' => '$di',
+'di-providers-console' => ['$di-providers'],
+'events-console' => ['$events'],
+```
+
+Turn the capture on in `config/console/params.php`, and skip the commands that should not reach History:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+return [
+    'yii3/debug' => [
+        'console' => [
+            'enabled' => true,
+            'skipCommands' => ['app:watch', 'queue:run'],
+        ],
+    ],
+];
+```
+
+Rebuild the merge plan, then run a command with the same `APP_ENV`:
+
+```shell
+APP_ENV=dev ./yii app:import users.csv --token=secret
+```
+
+History marks the run in its Console column, with the line `yii app:import users.csv --token=[redacted]` and the exit
+code as its status; opening it shows the Console panel. See
+[Capturing console commands](configuration.md#capturing-console-commands) for what is captured and redacted.
+
 ## Next steps
 
 - 📚 [Getting started](index.md)

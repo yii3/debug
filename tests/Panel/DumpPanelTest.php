@@ -151,10 +151,8 @@ final class DumpPanelTest extends TestCase
             No variables dumped in this request
             </h2><p>
             The Dump panel records the values dumped through yiisoft/var-dumper, so nothing was captured here. To populate this view, dump values anywhere in the request cycle:
-            </p><pre class="yii-debug-empty-state-code">
-            VarDumper::dump($value);
-            d($user, $query);
-            </pre>
+            </p><pre class="yii-debug-empty-state-code">VarDumper::dump($value);
+            d($user, $query);</pre>
             </div>
             HTML,
             self::render(['entries' => []], []),

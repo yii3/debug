@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Mail;
 
+use Closure;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Yii3\Debug\Exception\Message;
@@ -30,15 +31,21 @@ use const LOCK_EX;
  * Stores the `.eml` files of captured mail messages and removes them once no retained capture refers to them.
  *
  * Only bare file names are resolved, so a name read back from a manifest or a request cannot reach outside the mail
- * directory.
+ * directory. While a capture that stored files is in progress, the process holds a {@see MailFileLease}, so no process
+ * reconciles those files away, however long the capture runs.
  */
 final readonly class MailFileStore
 {
     /**
-     * Age, in seconds, below which an unreferenced `.eml` file is kept, so a message persisted by a request still in
-     * flight is not deleted.
+     * Age, in seconds, below which an unreferenced `.eml` file is kept, so a message persisted by a capture still in
+     * progress is not deleted even when its process could not take a lease.
      */
     private const int ORPHAN_GRACE_PERIOD = 86_400;
+
+    /**
+     * Lease protecting the files this process stored for a capture it has not written yet.
+     */
+    private MailFileLease $lease;
 
     /**
      * Creates a mail-file store with its directory, permissions, and optional failure logger.
@@ -54,38 +61,74 @@ final readonly class MailFileStore
         private int $dirMode = 0o700,
         private int|null $fileMode = 0o600,
         private LoggerInterface|null $logger = null,
-    ) {}
+    ) {
+        $this->lease = new MailFileLease($path);
+    }
 
     /**
-     * Deletes aged `.eml` files no retained capture refers to.
+     * Freezes the files and the lease cutoff before publishing a capture.
      *
-     * The grace period keeps a file written by a concurrent request whose capture is not committed yet. A file that
-     * cannot be deleted stays for the next reconciliation.
+     * A concurrent capture still writing when its lease is checked protects its files through the cutoff. If it
+     * already released its lease after committing, its files are covered by the manifest published next.
+     *
+     * @return Closure(iterable<string>): void Cleanup to run with the file names in the committed manifest.
+     */
+    public function prepareReconciliation(): Closure
+    {
+        $paths = glob($this->path . DIRECTORY_SEPARATOR . '*.eml');
+
+        $cutoff = $this->lease->cutoff(time() - self::ORPHAN_GRACE_PERIOD);
+
+        return function (iterable $referencedFiles) use ($paths, $cutoff): void {
+            $this->lease->release();
+
+            $referenced = array_flip([...$referencedFiles]);
+
+            foreach ($paths === false ? [] : $paths as $path) {
+                if (isset($referenced[basename($path)])) {
+                    continue;
+                }
+
+                $modified = @filemtime($path);
+
+                if ($modified !== false && $modified <= $cutoff) {
+                    @unlink($path);
+                }
+            }
+        };
+    }
+
+    /**
+     * Reconciles a directory against a known set of references. Concurrent writers must prepare the scan before
+     * committing with {@see prepareReconciliation()}.
      *
      * @param iterable<string> $referencedFiles File names referenced by the committed manifest.
      */
     public function reconcile(iterable $referencedFiles): void
     {
-        $referenced = array_flip([...$referencedFiles]);
-        $paths = glob($this->path . DIRECTORY_SEPARATOR . '*.eml');
-        $cutoff = time() - self::ORPHAN_GRACE_PERIOD;
+        ($this->prepareReconciliation())($referencedFiles);
+    }
 
-        foreach ($paths === false ? [] : $paths as $path) {
-            if (!isset($referenced[basename($path)]) && @filemtime($path) <= $cutoff) {
-                @unlink($path);
-            }
-        }
+    /**
+     * Ends protection for an abandoned capture without deleting files a committed capture may still reference.
+     */
+    public function releaseLease(): void
+    {
+        $this->lease->release();
     }
 
     /**
      * Deletes the `.eml` files of a capture that was evicted from history or never committed.
      *
-     * Unsafe or unknown names are skipped. A file that cannot be deleted is left for {@see reconcile()}.
+     * The capture of this process is no longer in progress, so its lease ends. Unsafe or unknown names are skipped. A
+     * file that cannot be deleted is left for {@see reconcile()}.
      *
      * @param iterable<string> $files File names recorded by the capture.
      */
     public function remove(iterable $files): void
     {
+        $this->lease->release();
+
         foreach ($files as $file) {
             $path = $this->resolve($file);
 
@@ -111,13 +154,17 @@ final readonly class MailFileStore
 
         $path = $this->path . DIRECTORY_SEPARATOR . $file;
 
-        return is_file($path) ? $path : null;
+        return is_file($path)
+            ? $path
+            : null;
     }
 
     /**
      * Writes one message to the mail directory under a new unique name.
      *
      * A failure is logged and leaves no partial file behind, so the capture keeps the message without a stored file.
+     * The process takes its lease before the first file of a capture; when it cannot, the file is still written,
+     * protected by the grace period alone, and a warning is logged.
      *
      * @param string $content Message content, normally the RFC 5322 source of the sent message.
      *
@@ -139,6 +186,8 @@ final readonly class MailFileStore
                 );
             }
 
+            $leased = $this->lease->acquire();
+
             if (
                 @file_put_contents($path, $content, LOCK_EX) === false
                 || ($this->fileMode !== null && !@chmod($path, $this->fileMode))
@@ -153,6 +202,13 @@ final readonly class MailFileStore
             $this->logger?->warning($failure->getMessage(), ['category' => self::class]);
 
             return '';
+        }
+
+        if (!$leased) {
+            $this->logger?->warning(
+                Message::CAPTURED_MAIL_LEASE_FAILED->getMessage($this->path),
+                ['category' => self::class],
+            );
         }
 
         return $file;

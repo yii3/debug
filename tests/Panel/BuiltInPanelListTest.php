@@ -13,6 +13,7 @@ use Yii3\Debug\Panel\{
     AssetPanel,
     BuiltInPanelList,
     BuiltInPanels,
+    ConsolePanel,
     DbPanel,
     DumpPanel,
     EventPanel,
@@ -38,6 +39,7 @@ final class BuiltInPanelListTest extends TestCase
         $panels = BuiltInPanelList::fromMap(
             [
                 'asset' => new AssetPanel(),
+                'console' => new ConsolePanel(Trace::create()),
                 'db' => new DbPanel(new DbExplain(), new DebugUrlGenerator(), Trace::create()),
                 'dump' => new DumpPanel(Trace::create()),
                 'mail' => self::mailPanel(),
@@ -88,10 +90,25 @@ final class BuiltInPanelListTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage(
-            'Debug panel "queue" is not built in. Built-in panels: request, log, event, profiling, db, mail, user, dump, asset.',
+            'Debug panel "queue" is not built in. Built-in panels: request, log, event, profiling, db, console, mail, user, '
+            . 'dump, asset.',
         );
 
         BuiltInPanelList::fromMap([...self::panelsById(), 'queue' => new RequestPanel()]);
+    }
+
+    public function testThrowInvalidArgumentExceptionWhenTheConsolePanelIsMissing(): void
+    {
+        $panels = self::panelsById();
+
+        unset($panels['console']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage(
+            'Built-in debug panel "console" is missing.',
+        );
+
+        BuiltInPanelList::fromMap($panels);
     }
 
     private static function mailPanel(): MailPanel
@@ -106,6 +123,7 @@ final class BuiltInPanelListTest extends TestCase
     {
         return [
             'request' => new RequestPanel(),
+            'console' => new ConsolePanel(Trace::create()),
             'log' => new LogPanel(Trace::create()),
             'event' => new EventPanel(),
             'profiling' => new ProfilingPanel(),

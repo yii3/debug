@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Action;
 
-use PHPForge\Debug\Storage\SnapshotStore;
+use PHPForge\Debug\Storage\{DebugSnapshot, SnapshotStore};
 use PHPForge\Debug\Theme\ThemeResolver;
 use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, ServerRequestInterface, StreamFactoryInterface};
 use Yii3\Debug\Exception\Message;
@@ -71,12 +71,7 @@ final readonly class ConfigAction implements DebugActionInterface
         $theme = ThemeResolver::resolve($request->getCookieParams(), $query);
 
         if ($panel === 'auto') {
-            $panel = $snapshot !== null
-                && $this->renderer->hasExtensionPanel('request')
-                && (
-                    array_key_exists('request', $snapshot->panels)
-                    || array_key_exists('request', $snapshot->failures)
-                ) ? 'request' : 'config';
+            $panel = $this->automaticPanel($snapshot);
         }
 
         if ($panel !== 'config') {
@@ -106,6 +101,29 @@ final readonly class ConfigAction implements DebugActionInterface
             ),
             'text/html; charset=UTF-8',
         );
+    }
+
+    /**
+     * Selects the panel an automatic link opens: Request for an HTTP capture, Console for a console command, and the
+     * configuration page for a capture holding neither.
+     *
+     * @param DebugSnapshot|null $snapshot Capture the link opens, or `null` when it is missing.
+     *
+     * @return string Panel ID to open.
+     */
+    private function automaticPanel(DebugSnapshot|null $snapshot): string
+    {
+        foreach (['request', 'console'] as $id) {
+            if (
+                $snapshot !== null
+                && $this->renderer->hasExtensionPanel($id)
+                && (array_key_exists($id, $snapshot->panels) || array_key_exists($id, $snapshot->failures))
+            ) {
+                return $id;
+            }
+        }
+
+        return 'config';
     }
 
     /**

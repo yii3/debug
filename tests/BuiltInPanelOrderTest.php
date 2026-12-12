@@ -16,12 +16,14 @@ use PHPForge\Debug\Panel\User\UserSnapshot;
 use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore};
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Yii3\Debug\Panel\Console\ConsoleSnapshot;
 use Yii3\Debug\{ConfigDataFactory, ExtensionRegistry, ToolbarDataFactory};
 use Yii3\Debug\Db\DbExplain;
 use Yii3\Debug\Panel\{
     AssetPanel,
     BuiltInPanelList,
     BuiltInPanels,
+    ConsolePanel,
     DbPanel,
     DumpPanel,
     EventPanel,
@@ -56,6 +58,7 @@ final class BuiltInPanelOrderTest extends TestCase
         $builtIns = BuiltInPanelList::fromMap(
             [
                 'asset' => new AssetPanel(),
+                'console' => new ConsolePanel(Trace::create()),
                 'db' => new DbPanel(new DbExplain(), new DebugUrlGenerator(), Trace::create()),
                 'dump' => new DumpPanel(Trace::create()),
                 'event' => new EventPanel(),
@@ -169,6 +172,8 @@ final class BuiltInPanelOrderTest extends TestCase
                         null,
                     )
                 )->jsonSerialize(),
+                'console' => ConsoleSnapshot::capture('app:sync', 'yii app:sync', 'App\\Command\\Sync', [], [], 0, null, '/app')
+                    ->jsonSerialize(),
                 'db' => DatabaseFixture::snapshot()->jsonSerialize(),
                 'dump' => DumpSnapshot::capture([['<pre>42</pre>', 8, 'application', 1.0, []]])->jsonSerialize(),
                 'event' => (

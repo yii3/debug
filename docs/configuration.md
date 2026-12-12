@@ -148,8 +148,9 @@ return [
   panel rendering its own presentation is rejected explicitly.
 - `icon` is a Debug Core icon key matching `[a-z0-9][a-z0-9-]*`. An unknown key renders no icon.
 - `position` orders the `Extensions` group ascending; entries without one follow, sorted by effective title and then by
-  ID. Built-in panels keep their fixed order (History, Request, Logs, Events, Profiling, Database, Mail, User, Dump,
-  Assets) and reject `position`.
+  ID. Built-in panels keep their fixed order (History, Request, Logs, Events, Profiling, Database, Console, Mail, User,
+  Dump, Assets) and reject `position`. An entry registered under a built-in ID, such as `console`, replaces that
+  built-in.
 
 An extension appears in the sidebar only when the selected request contains its data. Vite's **Production** label means
 it is inspecting built assets in your development application, not that the debugger can run in production.
@@ -352,8 +353,9 @@ composer yii-config-rebuild
 Then confirm that the application's merge plan (`config/.merge-plan.php` unless `config-plugin-options.merge-plan-file`
 says otherwise) lists `yii3/debug/config/events-web.php` under `events-web`.
 
-If the application never dispatches that event — a console command, a custom runner, or a fatal error during emission —
-a PHP shutdown function registered with the first capture writes it instead, so a request is never lost.
+If the application never dispatches that event — a custom runner or a fatal error during emission — a PHP shutdown
+function registered with the first capture writes it instead, so a request is never lost. Console commands have their
+own lifecycle; see [Capturing console commands](#capturing-console-commands).
 
 The capture is armed before the request handler runs, so a script that ends inside the handler, through `exit`, `dd()`,
 or a fatal error, is still written at shutdown, as the Yii2 debugger does. It carries what was collected until then, the
@@ -362,6 +364,76 @@ returned a response. A handler that throws still drops its capture, so the appli
 
 Without a collector coordinator there is nothing to defer, and the fallback summary is written inside the pipeline as
 before.
+
+## Capturing console commands
+
+Console capture is opt-in. Enable it in the parameters the console runner loads, for example `config/console/params.php`
+in the `yiisoft/app` template:
+
+```php
+return [
+    'yii3/debug' => [
+        'console' => [
+            'enabled' => true,
+            'skipCommands' => ['app:watch'],
+        ],
+    ],
+];
+```
+
+The package publishes the console wiring in the `di-console` and `events-console` groups, which return an empty array
+while `console.enabled` is `false`. The standard `ConsoleApplicationRunner` of `yiisoft/yii-runner-console` reads groups
+with those names by default; a runner given other group names must include both. The console runner must also load the
+package `params`, `di`, and provider groups, as the `yiisoft/app` template does through `params-console`, `di-console`,
+and `di-providers-console`, so the Events panel sees the decorated dispatcher.
+
+`Yii3\Debug\Console\ConsoleCapture` listens to the Symfony console events. When a command starts, it starts the console
+collectors: Logs, Events, Profiling, Database, Console, Mail when `yiisoft/mailer` is installed, Dump, and the
+collectors the application registers under `collectors`. The Request, User, and Asset Bundles collectors are not part of
+a console capture. When the command ends, the capture is handed to `Yii3\Debug\Capture\DeferredCapture` and written when
+`yiisoft/yii-console` dispatches its `ApplicationShutdown` event, after the logger flush of the console terminate event.
+When Symfony rethrows an error after termination, the capture uses the exit code derived from the exception. For normal
+completion or a suppressed error, it reads the terminate event when the capture is written, after later listeners have
+had a chance to change the exit code.
+
+The Console panel is laid out like the Request panel: an overview with the command line, the exit code, the command
+name, the handler class, the duration, the user, the peak memory, and the working directory, the exception the command
+threw with the source locations it passed through, and the arguments by name and the options passed on the command line.
+The process environment, `$_SERVER`, and the command output are never captured. The capture is stored under the method
+`CONSOLE`. In History, the row is marked with `Yes` in the Console column, whose filter narrows the grid to console runs
+or to HTTP requests, and its Method cell stays empty; it shows the command line as its URL and the exit code as its
+status: `0` is shown as a success pill and any other code as a danger pill on a critical row. The IP column holds the
+name of the user the process runs as when `ext-posix` is available, and stays empty otherwise. Opening the row lands on
+the Console panel.
+
+The command line is rebuilt from the bound input instead of the process arguments: the base name of the entry script,
+the registered command name, every argument, including the defaults of the arguments not passed, and each option passed
+on the command line, including shortcuts combined in one token such as `-vt3`, always in its long form. Arguments and
+options are redacted by name with the same `PHPForge\Debug\Capture\CapturePolicy` the other panels use: for a `password`
+option with the shortcut `p`, `--password=secret`, `--password secret`, `-p secret`, and `-vpsecret` are all stored as
+`--password=[redacted]`. A secret passed under a name the policy does not list is stored as typed; add that name to the
+policy keys.
+
+`skipCommands` holds the command names that start no collector and are never captured. A pattern may use `*` for any
+sequence of characters and is matched against the name the command is registered under, not against an alias or an
+abbreviation. The defaults skip `help`, `list`, `completion`, `_complete`, `serve`, and the queue listeners
+(`queue:listen*`). The standard runner merges the application entries with the defaults.
+
+Only the outermost command is captured; a command started from another command belongs to the capture of the command
+that started it. An error raised before any command starts, such as an unknown command name, is not captured. A command
+given an invalid option or argument is captured with exit code `1` and that error, because the console application
+starts the command before it validates the input. A command that ends the script through `exit`, `dd()`, or a fatal
+error is still written at PHP shutdown; PHP does not report the status passed to `exit`, so its exit code is `255` after
+a fatal error and `0` otherwise. A process killed by a signal the console application does not handle writes nothing.
+
+The Console panel stores the exception class, message, origin, and stack frames, but not the stack-trace text PHP
+renders, because that text repeats call arguments such as a rejected option value. An exception message is stored as
+thrown, apart from `key=value` fragments whose key is sensitive by default.
+
+Console captures share `storage.path` and `historySize` with the HTTP captures, so frequent commands rotate requests out
+of History. Run the commands as the user the Web server runs as, or adjust `storage.dirMode` and `storage.fileMode`,
+because the default modes let only the owner read a capture. Add long-running commands, such as workers, to
+`skipCommands`: a captured command keeps every log message, event, and query in memory until it ends.
 
 ## Automatic wiring
 
@@ -385,7 +457,10 @@ needed.
   which the `yiisoft/mailer-symfony` definition gets through autowiring. With that adapter installed, the body, headers,
   and stored file come from the Symfony email it sends, as in the Yii2 debugger. Each message is stored under
   `storage.mailPath`, downloaded from `{routePrefix}/download-mail?file=<name>`, and deleted when its capture leaves the
-  history.
+  history. Each process holds an empty `.lease` file locked until its capture is published or abandoned. Before
+  publishing, the writer lists the mail files and checks which leases still protect them. After publication it deletes
+  unprotected files at least a day old that the committed manifest does not reference. A lease that cannot be inspected
+  still protects its files. An unlocked lease left by a dead process is removed once it is a day old.
 - `Yiisoft\User\CurrentUser` is read by `Yii3\Debug\Collector\UserCollector` when `yiisoft/user` is installed; without
   it the User collector is not registered and the User panel never appears, and a container that defines no current user
   records nothing. The identity is read when the response leaves the application, before the session closes. A guest

@@ -570,11 +570,9 @@ final class ProfilingPanelTest extends TestCase
             This request did not produce any <code>ProfilerInterface::begin()</code> / <code>ProfilerInterface::end()</code> spans, so the Timeline and details are empty.
             </p><p>
             To populate this view, wrap interesting sections of code with profile markers:
-            </p><pre class="yii-debug-empty-state-code">
-            $profiler-&gt;begin('my-token');
+            </p><pre class="yii-debug-empty-state-code">$profiler-&gt;begin('my-token');
             // …work…
-            $profiler-&gt;end('my-token');
-            </pre><p>
+            $profiler-&gt;end('my-token');</pre><p>
             Database queries are profiled automatically when the DB collector is configured.
             </p>
             </div>

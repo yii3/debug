@@ -10,6 +10,8 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
 use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
+use Yii3\Debug\Capture\DeferredCapture;
 use Yii3\Debug\Collector\MailCollector;
 use Yii3\Debug\Mail\MailFileStore;
 use Yii3\Debug\Middleware\ToolbarOptions;
@@ -111,6 +113,66 @@ final class RequestCaptureMiddlewareMailTest extends TestCase
             [],
             glob("{$this->root}/mail/*.eml"),
             'An uncommitted capture must not leave its file.',
+        );
+    }
+
+    public function testHandlerFailureReleasesTheLeaseBeforeTheWorkerIsReused(): void
+    {
+        $store = new SnapshotStore(
+            "{$this->root}/snapshots",
+            0o700,
+            0o600,
+        );
+        $pending = new DeferredCapture(static function (): void {});
+        $middleware = MiddlewareFactory::requestCapture(
+            $store,
+            new CollectorCoordinator([$this->collector]),
+            $pending,
+        );
+        $request = HelperFactory::createRequest(
+            'POST',
+            '/contact',
+            serverParams: ['REMOTE_ADDR' => '127.0.0.1'],
+        );
+
+        $handler = new readonly class ($this->collector) implements RequestHandlerInterface {
+            public function __construct(private MailCollector $collector) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->collector->collect(
+                    new AfterSend(new Message(from: 'a@example.com', to: 'b@example.com', textBody: 'Body')),
+                );
+
+                throw new RuntimeException('Handler failed.');
+            }
+        };
+
+        try {
+            $middleware->process($request, $handler);
+
+            self::fail(
+                'The handler failure must propagate.',
+            );
+        } catch (RuntimeException $failure) {
+            self::assertSame(
+                'Handler failed.',
+                $failure->getMessage(),
+                'Cleanup must preserve the original failure.',
+            );
+        }
+
+        $pending->finalize();
+
+        self::assertSame(
+            [],
+            glob("{$this->root}/mail/*.lease"),
+            'A cancelled capture must stop protecting mail before the next request.',
+        );
+        self::assertSame(
+            [],
+            $store->loadManifest(),
+            'A cancelled capture must not be published.',
         );
     }
 

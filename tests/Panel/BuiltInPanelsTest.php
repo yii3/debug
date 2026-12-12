@@ -19,6 +19,10 @@ final class BuiltInPanelsTest extends TestCase
             'The Request panel must be built-in.',
         );
         self::assertTrue(
+            BuiltInPanels::isBuiltIn('console'),
+            'The Console panel must be built-in.',
+        );
+        self::assertTrue(
             BuiltInPanels::isBuiltIn('log'),
             'The Logs panel must be built-in.',
         );

@@ -6,6 +6,7 @@ use Yii3\Debug\{ConfigDataFactory, ExtensionRegistry};
 use Yii3\Debug\Panel\{
     AssetPanel,
     BuiltInPanelList,
+    ConsolePanel,
     DbPanel,
     DumpPanel,
     EventPanel,
@@ -33,6 +34,7 @@ return [
         EventPanel $eventPanel,
         ProfilingPanel $profilingPanel,
         DbPanel $dbPanel,
+        ConsolePanel $consolePanel,
         MailPanel $mailPanel,
         UserPanel $userPanel,
         DumpPanel $dumpPanel,
@@ -44,6 +46,7 @@ return [
             'event' => $eventPanel,
             'profiling' => $profilingPanel,
             'db' => $dbPanel,
+            'console' => $consolePanel,
             'mail' => $mailPanel,
             'user' => $userPanel,
             'dump' => $dumpPanel,

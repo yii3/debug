@@ -75,6 +75,8 @@ final class MailConfigurationTest extends TestCase
 
         $file = $store->write('Subject: packaged');
 
+        $store->reconcile([$file]);
+
         self::assertSame(
             'Subject: packaged',
             file_get_contents("{$this->root}/debug/mail/{$file}"),

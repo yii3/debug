@@ -8,6 +8,7 @@ use ArrayIterator;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
+use Xepozz\InternalMocker\MockerState;
 use Yii3\Debug\Exception\Message;
 use Yii3\Debug\Mail\MailFileStore;
 use Yii3\Debug\Tests\Support\Stubs\RecordingLoggerStub;
@@ -19,6 +20,7 @@ use function file_get_contents;
 use function file_put_contents;
 use function fileperms;
 use function function_exists;
+use function glob;
 use function mkdir;
 use function posix_geteuid;
 use function scandir;
@@ -34,6 +36,65 @@ use const DIRECTORY_SEPARATOR;
 final class MailFileStoreTest extends TestCase
 {
     private string $root = '';
+
+    public function testReconcileAndRemoveEndTheLeaseOfThisProcess(): void
+    {
+        $mail = "{$this->root}/mail";
+
+        $store = new MailFileStore($mail);
+
+        $store->write('first');
+
+        $leases = glob("{$mail}/*.lease");
+
+        self::assertIsArray(
+            $leases,
+            'Mail directory must be listed.',
+        );
+        self::assertCount(
+            1,
+            $leases,
+            'Storing a file must take the lease.',
+        );
+
+        $store->reconcile([]);
+
+        self::assertSame(
+            [],
+            glob("{$mail}/*.lease"),
+            'Reconciliation must end the lease.',
+        );
+
+        $file = $store->write('second');
+
+        $store->remove([$file]);
+
+        self::assertSame(
+            [],
+            glob("{$mail}/*.lease"),
+            'Removal must end the lease.',
+        );
+    }
+
+    public function testReconcileDeletesTheFilesOfAnEndedCaptureOnceItsLeaseAged(): void
+    {
+        $mail = "{$this->root}/mail";
+
+        $start = time() - 90_000;
+
+        mkdir($mail);
+        file_put_contents("{$mail}/stored.eml", 'stored');
+        touch("{$mail}/stored.eml", $start);
+        file_put_contents("{$mail}/{$start}-0123456789abcdef.lease", '');
+
+        (new MailFileStore($mail))->reconcile([]);
+
+        self::assertSame(
+            [],
+            glob("{$mail}/*"),
+            'The unlocked lease and the aged file of an ended process must be deleted.',
+        );
+    }
 
     public function testReconcileKeepsReferencedAndFreshFilesAndRemovesAgedOrphans(): void
     {
@@ -85,6 +146,36 @@ final class MailFileStoreTest extends TestCase
         self::assertFileExists(
             "{$this->root}/outside.eml",
             'Files outside the mail directory are never touched.',
+        );
+    }
+
+    public function testReconcileKeepsTheFilesOfACaptureStillInProgress(): void
+    {
+        $mail = "{$this->root}/mail";
+        $start = time() - 90_000;
+
+        MockerState::addCondition('Yii3\\Debug\\Mail', 'time', [], $start);
+
+        $running = new MailFileStore($mail);
+        $file = $running->write('running');
+
+        touch("{$mail}/{$file}", $start);
+        file_put_contents("{$mail}/before.eml", 'before');
+        touch("{$mail}/before.eml", $start - 1);
+
+        (new MailFileStore($mail))->reconcile([]);
+
+        self::assertFileExists(
+            "{$mail}/{$file}",
+            'A file stored since the running lease started must survive.',
+        );
+        self::assertFileDoesNotExist(
+            "{$mail}/before.eml",
+            'An aged orphan stored before the lease started must be removed.',
+        );
+        self::assertNotNull(
+            $running->resolve($file),
+            'The running capture must still resolve its file.',
         );
     }
 
@@ -295,6 +386,33 @@ final class MailFileStoreTest extends TestCase
         );
     }
 
+    public function testWriteLogsAWarningWhenTheLeaseCannotBeTaken(): void
+    {
+        MockerState::addCondition('Yii3\\Debug\\Mail', 'flock', [], false, true);
+
+        $mail = "{$this->root}/mail";
+        $logger = new RecordingLoggerStub();
+
+        $file = (new MailFileStore($mail, logger: $logger))->write('content');
+
+        self::assertSame(
+            'content',
+            file_get_contents("{$mail}/{$file}"),
+            'The message must still be stored.',
+        );
+        self::assertSame(
+            [
+                [
+                    LogLevel::WARNING,
+                    Message::CAPTURED_MAIL_LEASE_FAILED->getMessage($mail),
+                    ['category' => MailFileStore::class],
+                ],
+            ],
+            $logger->records,
+            'Missing lease must be logged once as a warning.',
+        );
+    }
+
     public function testWriteStoresContentUnderGeneratedName(): void
     {
         $mail = "{$this->root}/mail";
@@ -320,6 +438,8 @@ final class MailFileStoreTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Mock traces keep unfinished leases open until the next test, preventing deletion on Windows.
+        MockerState::resetState();
         TemporaryDirectory::remove($this->root);
     }
 }

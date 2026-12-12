@@ -122,7 +122,9 @@ In an application, also verify that every intended runner consumes the required 
 pipeline contains both debugger middleware IDs in package order, an allowed HTML request receives the toolbar and is
 retained in History, a known log entry appears in Logs with sensitive keys redacted, an unlisted client is denied, and a
 production process has no debugger integration. Trigger the real application behavior for optional Mail, User, RBAC,
-Inertia, or Vite panels; panel registration alone does not prove that an event reached its collector.
+Inertia, or Vite panels; panel registration alone does not prove that an event reached its collector. With the console
+capture enabled, run a command that is not skipped and confirm that History marks it in the Console column, with its
+exit code and a redacted command line, and that a skipped command leaves no row.
 
 ## Skill distribution
 

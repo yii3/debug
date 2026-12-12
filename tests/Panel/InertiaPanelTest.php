@@ -121,16 +121,14 @@ final class InertiaPanelTest extends TestCase
             <summary class="yii-debug-disclosure-summary">
             <span class="yii-debug-disclosure-title">Raw payload</span><span class="yii-debug-disclosure-hint" aria-hidden="true"><span data-yii-debug-hint="collapsed">click to expand</span><span data-yii-debug-hint="expanded">click to collapse</span></span>
             </summary><div class="yii-debug-disclosure-body">
-            <pre>
-            {
+            <pre>{
                 "component": "&lt;script&gt;alert(\"component\")&lt;/script&gt;",
                 "props": {
                     "&lt;img src=x onerror=alert(1)&gt;": "&lt;/textarea&gt;&lt;script&gt;alert(\"value\")&lt;/script&gt;"
                 },
                 "url": "/?&lt;svg onload=alert(1)&gt;",
                 "version": "&lt;b&gt;v1&lt;/b&gt;"
-            }
-            </pre>
+            }</pre>
             </div>
             </details>
             HTML,
@@ -266,8 +264,7 @@ final class InertiaPanelTest extends TestCase
             <summary class="yii-debug-disclosure-summary">
             <span class="yii-debug-disclosure-title">Raw payload</span><span class="yii-debug-disclosure-hint" aria-hidden="true"><span data-yii-debug-hint="collapsed">click to expand</span><span data-yii-debug-hint="expanded">click to collapse</span></span>
             </summary><div class="yii-debug-disclosure-body">
-            <pre>
-            {
+            <pre>{
                 "component": "Site/Index",
                 "props": {
                     "user": {
@@ -276,8 +273,7 @@ final class InertiaPanelTest extends TestCase
                 },
                 "url": "/dashboard",
                 "version": 42
-            }
-            </pre>
+            }</pre>
             </div>
             </details>
             HTML,
@@ -364,14 +360,12 @@ final class InertiaPanelTest extends TestCase
             <summary class="yii-debug-disclosure-summary">
             <span class="yii-debug-disclosure-title">Raw payload</span><span class="yii-debug-disclosure-hint" aria-hidden="true"><span data-yii-debug-hint="collapsed">click to expand</span><span data-yii-debug-hint="expanded">click to collapse</span></span>
             </summary><div class="yii-debug-disclosure-body">
-            <pre>
-            {
+            <pre>{
                 "component": "Site/Index",
                 "props": [],
                 "url": "/",
                 "version": "v1"
-            }
-            </pre>
+            }</pre>
             </div>
             </details>
             HTML,
@@ -497,8 +491,7 @@ final class InertiaPanelTest extends TestCase
             <summary class="yii-debug-disclosure-summary">
             <span class="yii-debug-disclosure-title">Raw payload</span><span class="yii-debug-disclosure-hint" aria-hidden="true"><span data-yii-debug-hint="collapsed">click to expand</span><span data-yii-debug-hint="expanded">click to collapse</span></span>
             </summary><div class="yii-debug-disclosure-body">
-            <pre>
-            {
+            <pre>{
                 "component": "Users/Index",
                 "props": {
                     "users": [
@@ -509,8 +502,7 @@ final class InertiaPanelTest extends TestCase
                 },
                 "url": "/users",
                 "version": "v2"
-            }
-            </pre>
+            }</pre>
             </div>
             </details>
             HTML,
@@ -680,8 +672,7 @@ final class InertiaPanelTest extends TestCase
             <summary class="yii-debug-disclosure-summary">
             <span class="yii-debug-disclosure-title">Raw payload</span><span class="yii-debug-disclosure-hint" aria-hidden="true"><span data-yii-debug-hint="collapsed">click to expand</span><span data-yii-debug-hint="expanded">click to collapse</span></span>
             </summary><div class="yii-debug-disclosure-body">
-            <pre>
-            {
+            <pre>{
                 "component": "Site/Index",
                 "props": {
                     "auth": {
@@ -695,8 +686,7 @@ final class InertiaPanelTest extends TestCase
                 },
                 "url": "/",
                 "version": "v1"
-            }
-            </pre>
+            }</pre>
             </div>
             </details>
             HTML,

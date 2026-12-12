@@ -1,6 +1,14 @@
 {
     "symbol-whitelist": [
         "ctype_digit",
+        "posix_geteuid",
+        "posix_getpwuid",
+        "Symfony\\Component\\Console\\Command\\Command",
+        "Symfony\\Component\\Console\\Event\\ConsoleCommandEvent",
+        "Symfony\\Component\\Console\\Event\\ConsoleErrorEvent",
+        "Symfony\\Component\\Console\\Event\\ConsoleTerminateEvent",
+        "Symfony\\Component\\Console\\Input\\InputInterface",
+        "Symfony\\Component\\Console\\Input\\InputOption",
         "Symfony\\Component\\Mime\\Exception\\LogicException",
         "Symfony\\Component\\Mime\\Part\\TextPart",
         "Yiisoft\\Auth\\IdentityInterface",

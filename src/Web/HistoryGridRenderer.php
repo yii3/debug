@@ -7,11 +7,14 @@ namespace Yii3\Debug\Web;
 use PHPForge\Debug\Data\{FilterPrefix, PageSize, QueryInput};
 use PHPForge\Debug\Panel\PanelTitle;
 use PHPForge\Debug\Storage\RequestSummary;
+use PHPForge\Debug\Theme\Css;
 use PHPForge\Debug\View\Grid\{ActiveFilterBanner, FilterInput, PanelHeading, SortState};
 use PHPForge\Debug\View\History\{HistoryCellRenderer, HistoryRow, HistoryScale, HistorySummary};
 use PHPForge\Debug\View\ViewMessage;
 use Stringable;
 use UIAwesome\Html\Flow\Div;
+use UIAwesome\Html\Phrasing\Span;
+use Yii3\Debug\Panel\Console\{ConsoleColumn, ConsoleMessage};
 use Yii3\Debug\Panel\DbPanel;
 use Yii3\Debug\Search\HistorySearch;
 use Yii3\Debug\View\ViewMessage as AdapterMessage;
@@ -26,9 +29,22 @@ use function usort;
 
 /**
  * Renders the filterable, paginated request history grid with Debug Core primitives.
+ *
+ * A console capture, stored under the `CONSOLE` method, leaves the Method cell empty and is marked in the Console column,
+ * whose filter narrows the grid to console runs or to web requests. It shows its exit code as a success pill for `0`
+ * and as a danger pill otherwise, and a non-zero exit code marks its row as critical, as a status code of `400` or
+ * higher does for an HTTP request.
  */
 final class HistoryGridRenderer
 {
+    /**
+     * Inline heading styles of the centered columns, keyed by the attribute each column renders.
+     */
+    private const array CENTERED = [
+        'method' => ConsoleColumn::METHOD_HEADER_STYLE,
+        'statusCode' => ConsoleColumn::STATUS_HEADER_STYLE,
+        'ajax' => ConsoleColumn::AJAX_HEADER_STYLE,
+    ];
     /**
      * Column headings keyed by the attribute each column renders.
      */
@@ -182,6 +198,8 @@ final class HistoryGridRenderer
                 default => null,
             };
 
+            $centered = isset(self::CENTERED[$attribute]);
+
             $columns[] = new GridColumn(
                 header: $state->header($attribute, $label, $url),
                 content: static fn(HistoryRow $row): string => self::renderCell(
@@ -194,7 +212,23 @@ final class HistoryGridRenderer
                 filter: self::filter($attribute, $filters),
                 encodeContent: $attribute === 'ip' || $attribute === 'ajax',
                 class: $class,
+                bodyClass: $centered ? ConsoleColumn::CELL_CLASS : null,
+                headerStyle: self::CENTERED[$attribute] ?? null,
+                filterClass: $centered ? ConsoleColumn::CELL_CLASS : null,
+                filterStyle: $centered && $attribute !== 'statusCode' ? ConsoleColumn::FILTER_STYLE : null,
             );
+
+            if ($attribute === 'ajax') {
+                $columns[] = new GridColumn(
+                    header: ConsoleMessage::TITLE->value,
+                    content: static fn(HistoryRow $row): string => ConsoleColumn::cell($row),
+                    filter: self::filter('console', $filters),
+                    bodyClass: ConsoleColumn::CELL_CLASS,
+                    headerStyle: ConsoleColumn::HEADER_STYLE,
+                    filterClass: ConsoleColumn::CELL_CLASS,
+                    filterStyle: ConsoleColumn::FILTER_STYLE,
+                );
+            }
         }
 
         return $columns;
@@ -261,7 +295,6 @@ final class HistoryGridRenderer
                     'DELETE' => 'DELETE',
                     'HEAD' => 'HEAD',
                     'OPTIONS' => 'OPTIONS',
-                    'COMMAND' => ViewMessage::COMMAND->value,
                 ],
             ),
             'ajax' => FilterInput::select(
@@ -270,6 +303,16 @@ final class HistoryGridRenderer
                 ViewMessage::AJAX->value,
                 $filters,
                 ['0' => 'No', '1' => 'Yes'],
+            ),
+            'console' => FilterInput::select(
+                FilterPrefix::DEBUG,
+                'console',
+                ConsoleMessage::TITLE->value,
+                $filters,
+                [
+                    ConsoleColumn::FILTER_NO => ConsoleMessage::NO->value,
+                    ConsoleColumn::FILTER_YES => ConsoleMessage::YES->value,
+                ],
             ),
             default => '',
         };
@@ -291,6 +334,19 @@ final class HistoryGridRenderer
         }
 
         return $headers;
+    }
+
+    /**
+     * Returns whether a capture is marked as critical in the grid.
+     *
+     * @param HistoryRow $row Capture the row describes.
+     *
+     * @return bool `true` for a console run that ended with a non-zero exit code or an HTTP response with a status
+     * code of `400` or higher; `false` otherwise.
+     */
+    private static function isCritical(HistoryRow $row): bool
+    {
+        return ConsoleColumn::matches($row) ? $row->statusCode !== 0 : $row->statusCode >= 400;
     }
 
     /**
@@ -333,8 +389,8 @@ final class HistoryGridRenderer
                 $dbPanel->criticalQueryThreshold(),
             ),
             'mailCount' => (string) $row->mailCount,
-            'method' => HistoryCellRenderer::renderMethodCell($row),
-            'statusCode' => HistoryCellRenderer::renderStatusCell($row),
+            'method' => ConsoleColumn::matches($row) ? '' : HistoryCellRenderer::renderMethodCell($row),
+            'statusCode' => self::renderStatusCell($row),
             'ajax' => HistoryCellRenderer::renderAjaxCell($row),
             'url' => HistoryCellRenderer::renderUrlCell($row),
         };
@@ -371,7 +427,7 @@ final class HistoryGridRenderer
         $table = $grid
             ->bodyRowAttributes(
                 static fn(HistoryRow $row): array => array_filter(
-                    HistoryCellRenderer::buildRowAttributes($row, $row->statusCode >= 400),
+                    HistoryCellRenderer::buildRowAttributes($row, self::isCritical($row)),
                     static fn(mixed $value): bool => $value !== '',
                 ),
             )
@@ -401,6 +457,26 @@ final class HistoryGridRenderer
         return Div::tag()
             ->class('yii-debug-grid yii-debug-grid-history')
             ->html($table, $footer)
+            ->render();
+    }
+
+    /**
+     * Renders the status cell; a console run shows its exit code instead of an HTTP status class.
+     *
+     * @param HistoryRow $row Capture the row describes.
+     *
+     * @return string Status pill: success for exit code `0` and danger otherwise for a console run, the shared HTTP
+     * status pill for any other capture.
+     */
+    private static function renderStatusCell(HistoryRow $row): string
+    {
+        if (!ConsoleColumn::matches($row)) {
+            return HistoryCellRenderer::renderStatusCell($row);
+        }
+
+        return Span::tag()
+            ->class(Css::BADGE . ' ' . Css::status($row->statusCode === 0 ? '2xx' : '5xx'))
+            ->content((string) $row->statusCode)
             ->render();
     }
 

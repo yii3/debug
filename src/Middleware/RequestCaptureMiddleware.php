@@ -8,18 +8,16 @@ use Closure;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Collector\CollectorCoordinator;
 use PHPForge\Debug\Instrumentation\InstrumentationGuard;
-use PHPForge\Debug\Panel\Db\{DbSnapshot, DbSummary};
-use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore};
+use PHPForge\Debug\Storage\{RequestSummary, SnapshotStore};
 use PHPForge\Debug\Toolbar\DebugHeader;
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface, StreamFactoryInterface};
 use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 use Throwable;
-use Yii3\Debug\Capture\DeferredCapture;
-use Yii3\Debug\Collector\{MailCollector, ProfilingCollector, RequestObserverInterface};
+use Yii3\Debug\Capture\{CaptureWriter, DeferredCapture};
+use Yii3\Debug\Collector\{ProfilingCollector, RequestObserverInterface};
 use Yii3\Debug\Web\{DebugUrlGenerator, ToolbarRenderer};
 use Yiisoft\NetworkUtilities\{IpHelper, IpRanges};
 
-use function count;
 use function http_response_code;
 use function is_float;
 use function is_int;
@@ -55,6 +53,10 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
      * Generator recognizing the debugger paths and building the debugger URLs attached to the response.
      */
     private DebugUrlGenerator $urls;
+    /**
+     * Writer storing each capture with the collectors of this middleware.
+     */
+    private CaptureWriter $writer;
 
     /**
      * Creates request-capture middleware with toolbar rendering, storage, policy, and optional collectors.
@@ -76,7 +78,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     public function __construct(
         private ToolbarRenderer $renderer,
         private StreamFactoryInterface $streamFactory,
-        private SnapshotStore $store,
+        SnapshotStore $store,
         private IpRanges $allowedIpRanges,
         private ToolbarOptions $options,
         private CapturePolicy $capturePolicy,
@@ -85,6 +87,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
         DebugUrlGenerator|null $urls = null,
     ) {
         $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
+        $this->writer = new CaptureWriter($store, $options, $collectorCoordinator);
     }
 
     /**
@@ -155,7 +158,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
             $this->urls->routePrefix(),
         );
 
-        $this->finalizeCapture($summary);
+        $this->writer->write($summary);
 
         return $response;
     }
@@ -249,66 +252,6 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     }
 
     /**
-     * Captures every collector into the summary and writes the snapshot to the store.
-     *
-     * The summary records the `.eml` files the Mail collector stored, so the History grid counts them and a capture
-     * rotated out of the history, or one that failed to commit, takes its files along, as the Yii2 log target does.
-     *
-     * @param RequestSummary $summary Metadata the capture is written for.
-     *
-     * @throws Throwable when the snapshot cannot be written.
-     */
-    private function finalizeCapture(RequestSummary $summary): void
-    {
-        $mailCollector = $this->collectorCoordinator?->collector('mail');
-
-        if ($mailCollector instanceof MailCollector) {
-            $mailFiles = $mailCollector->mailFiles();
-            $summary = $summary->withMail(count($mailFiles), $mailFiles);
-        }
-
-        $snapshot = $this->collectorCoordinator?->capture($summary) ?? new DebugSnapshot($summary, [], []);
-
-        if (isset($snapshot->panels['db'])) {
-            $database = new DbSummary(DbSnapshot::fromArray($snapshot->panels['db'], '$.panels.db')->entries());
-            $snapshot = new DebugSnapshot(
-                $snapshot->summary->withDatabase(
-                    $database->count,
-                    $database->excessiveCallerCount($this->options->excessiveCallerThreshold),
-                ),
-                $snapshot->panels,
-                $snapshot->failures,
-            );
-        }
-
-        try {
-            $result = $this->store->writeSnapshotResult($snapshot, $this->options->historySize);
-        } catch (Throwable $failure) {
-            if ($mailCollector instanceof MailCollector) {
-                $mailCollector->removeFiles($snapshot->summary->mailFiles);
-            }
-
-            throw $failure;
-        }
-
-        if ($mailCollector instanceof MailCollector) {
-            $referencedFiles = [];
-
-            foreach ($result->removed as $removed) {
-                $mailCollector->removeFiles($removed->mailFiles);
-            }
-
-            foreach ($result->entries as $entry) {
-                foreach ($entry->mailFiles as $file) {
-                    $referencedFiles[] = $file;
-                }
-            }
-
-            $mailCollector->reconcileFiles($referencedFiles);
-        }
-    }
-
-    /**
      * Builds the finalizer writing the capture for the summary it resolves, stopping the collectors even when the write
      * fails.
      *
@@ -322,7 +265,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     {
         return function () use ($collectorCoordinator, $summary): void {
             try {
-                $this->finalizeCapture($summary());
+                $this->writer->write($summary());
             } finally {
                 (new InstrumentationGuard())->observe($collectorCoordinator->shutdown(...));
             }

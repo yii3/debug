@@ -36,6 +36,34 @@ final class PackageConfiguration
     ];
 
     /**
+     * Loads `config/di-console.php` with the params in scope.
+     *
+     * @param array<string, mixed> $params Complete params array.
+     *
+     * @throws RuntimeException when the packaged file does not return a string-keyed array.
+     *
+     * @return array<string, mixed> Definitions the package declares for a console command.
+     */
+    public static function consoleDefinitions(array $params): array
+    {
+        return self::file('di-console', $params);
+    }
+
+    /**
+     * Loads `config/events-console.php` with the params in scope.
+     *
+     * @param array<string, mixed> $params Complete params array.
+     *
+     * @throws RuntimeException when the packaged file does not return a string-keyed array.
+     *
+     * @return array<string, mixed> Listeners the package declares for a console command.
+     */
+    public static function consoleEvents(array $params): array
+    {
+        return self::file('events-console', $params);
+    }
+
+    /**
      * Builds a container from the packaged web definitions and the fixture definitions.
      *
      * @param array<string, mixed> $debug Entries merged into `params['yii3/debug']`.
@@ -75,7 +103,9 @@ final class PackageConfiguration
                     $definitions = require $file;
 
                     if (is_array($definitions) === false) {
-                        throw new RuntimeException("Packaged configuration \"{$file}\" must return an array.");
+                        throw new RuntimeException(
+                            "Packaged configuration \"{$file}\" must return an array.",
+                        );
                     }
 
                     return $definitions;
@@ -100,14 +130,18 @@ final class PackageConfiguration
         $factory = is_array($arguments) ? $arguments['emailFactory'] ?? null : null;
 
         if (!$factory instanceof Closure) {
-            throw new RuntimeException('The packaged Mail collector definition must carry an email converter.');
+            throw new RuntimeException(
+                'The packaged Mail collector definition must carry an email converter.',
+            );
         }
 
         return static function (MessageInterface $message) use ($factory): Email {
             $email = $factory($message);
 
             if (!$email instanceof Email) {
-                throw new RuntimeException('The packaged email converter must return a Symfony email.');
+                throw new RuntimeException(
+                    'The packaged email converter must return a Symfony email.',
+                );
             }
 
             return $email;
@@ -133,7 +167,9 @@ final class PackageConfiguration
                     $listeners = require $file;
 
                     if (is_array($listeners) === false) {
-                        throw new RuntimeException("Packaged configuration \"{$file}\" must return an array.");
+                        throw new RuntimeException(
+                            "Packaged configuration \"{$file}\" must return an array.",
+                        );
                     }
 
                     return $listeners;
@@ -158,7 +194,10 @@ final class PackageConfiguration
         /** @var array<string, mixed> $packaged */
         $packaged = $params['yii3/debug'] ?? [];
 
-        $params['yii3/debug'] = [...$packaged, ...$debug];
+        $params['yii3/debug'] = [
+            ...$packaged,
+            ...$debug,
+        ];
 
         return $params;
     }
@@ -183,10 +222,44 @@ final class PackageConfiguration
                     $definitions = require $file;
 
                     if (is_array($definitions) === false) {
-                        throw new RuntimeException("Packaged configuration \"{$file}\" must return an array.");
+                        throw new RuntimeException(
+                            "Packaged configuration \"{$file}\" must return an array.",
+                        );
                     }
 
                     return $definitions;
+                }
+            )($params),
+            $file,
+        );
+    }
+
+    /**
+     * Loads one top-level `config/*.php` file with the params in scope.
+     *
+     * @param string $name File name without the `.php` extension.
+     * @param array<string, mixed> $params Complete params array.
+     *
+     * @throws RuntimeException when the packaged file does not return a string-keyed array.
+     *
+     * @return array<string, mixed> Entries the file declares.
+     */
+    private static function file(string $name, array $params): array
+    {
+        $file = dirname(__DIR__, 2) . "/config/{$name}.php";
+
+        return self::stringKeyed(
+            (
+                static function (array $params) use ($file): array {
+                    $entries = require $file;
+
+                    if (is_array($entries) === false) {
+                        throw new RuntimeException(
+                            "Packaged configuration \"{$file}\" must return an array.",
+                        );
+                    }
+
+                    return $entries;
                 }
             )($params),
             $file,
@@ -209,7 +282,9 @@ final class PackageConfiguration
 
         foreach ($entries as $id => $entry) {
             if (is_string($id) === false) {
-                throw new RuntimeException("Packaged configuration \"{$file}\" must use string keys.");
+                throw new RuntimeException(
+                    "Packaged configuration \"{$file}\" must use string keys.",
+                );
             }
 
             $keyed[$id] = $entry;
