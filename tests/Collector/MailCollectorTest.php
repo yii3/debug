@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use RuntimeException;
+use Xepozz\InternalMocker\MockerState;
 use Yii3\Debug\Collector\MailCollector;
 use Yii3\Debug\Mail\MailFileStore;
 use Yii3\Debug\Tests\Support\{Captured, PackageConfiguration, TemporaryDirectory};
@@ -517,6 +518,8 @@ final class MailCollectorTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Mock traces keep unfinished leases open until the next test, preventing deletion on Windows.
+        MockerState::resetState();
         TemporaryDirectory::remove($this->root);
     }
 

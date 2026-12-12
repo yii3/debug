@@ -438,6 +438,8 @@ final class MailFileStoreTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Mock traces keep unfinished leases open until the next test, preventing deletion on Windows.
+        MockerState::resetState();
         TemporaryDirectory::remove($this->root);
     }
 }

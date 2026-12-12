@@ -6,6 +6,7 @@ namespace Yii3\Debug\Mail;
 
 use function basename;
 use function bin2hex;
+use function fclose;
 use function glob;
 use function min;
 use function random_bytes;
@@ -66,7 +67,13 @@ final class MailFileLease
 
         $handle = @fopen($file, 'x');
 
-        if ($handle === false || !flock($handle, LOCK_EX)) {
+        if ($handle === false) {
+            return false;
+        }
+
+        if (!flock($handle, LOCK_EX)) {
+            fclose($handle);
+
             return false;
         }
 
@@ -111,6 +118,12 @@ final class MailFileLease
      */
     public function release(): void
     {
+        if ($this->handle === null) {
+            return;
+        }
+
+        fclose($this->handle);
+
         $this->handle = null;
 
         @unlink($this->file);
@@ -127,6 +140,14 @@ final class MailFileLease
     {
         $handle = @fopen($path, 'r');
 
-        return $handle !== false && !flock($handle, LOCK_SH | LOCK_NB);
+        if ($handle === false) {
+            return false;
+        }
+
+        try {
+            return !flock($handle, LOCK_SH | LOCK_NB);
+        } finally {
+            fclose($handle);
+        }
     }
 }

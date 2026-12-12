@@ -9,9 +9,13 @@ use Xepozz\InternalMocker\MockerState;
 use Yii3\Debug\Mail\MailFileLease;
 use Yii3\Debug\Tests\Support\TemporaryDirectory;
 
+use function array_column;
+use function array_filter;
 use function basename;
+use function count;
 use function file_put_contents;
 use function glob;
+use function is_resource;
 use function mkdir;
 
 /**
@@ -49,6 +53,11 @@ final class MailFileLeaseTest extends TestCase
             $this->leases(),
             'The unlocked lease file is left for reconciliation.',
         );
+        self::assertSame(
+            0,
+            $this->openHandleCount(),
+            'A failed lock must close the newly opened handle.',
+        );
     }
 
     public function testAcquireHoldsOneLockedLeaseNamedAfterItsStart(): void
@@ -83,6 +92,11 @@ final class MailFileLeaseTest extends TestCase
             (new MailFileLease($this->mail))->cutoff(1_800_000_000),
             'Another handle must see the lease locked.',
         );
+        self::assertSame(
+            1,
+            $this->openHandleCount(),
+            'Only the owner may keep a handle open after a lock probe.',
+        );
     }
 
     public function testCutoffDeletesTheLeasesOfEndedProcessesOnceAged(): void
@@ -94,6 +108,11 @@ final class MailFileLeaseTest extends TestCase
             1_000,
             (new MailFileLease($this->mail))->cutoff(1_000),
             'An ended lease must not move the cutoff.',
+        );
+        self::assertSame(
+            0,
+            $this->openHandleCount(),
+            'Probing an unlocked lease must close its handle before deletion.',
         );
 
         $leases = $this->leases();
@@ -190,6 +209,11 @@ final class MailFileLeaseTest extends TestCase
             $this->leases(),
             'A released lease must be deleted.',
         );
+        self::assertSame(
+            0,
+            $this->openHandleCount(),
+            'Releasing the lease must close its handle even when another reference exists.',
+        );
 
         $this->startAt(4_000);
 
@@ -212,6 +236,8 @@ final class MailFileLeaseTest extends TestCase
 
     protected function tearDown(): void
     {
+        // Mock traces keep unfinished leases open until the next test, preventing deletion on Windows.
+        MockerState::resetState();
         TemporaryDirectory::remove($this->root);
     }
 
@@ -231,6 +257,16 @@ final class MailFileLeaseTest extends TestCase
         $leases = glob("{$this->mail}/*.lease");
 
         return $leases === false ? [] : $leases;
+    }
+
+    /**
+     * The mock retains every opened stream, even when the filesystem allows unlinking an open file.
+     */
+    private function openHandleCount(): int
+    {
+        $handles = array_column(MockerState::getTraces('Yii3\\Debug\\Mail', 'fopen'), 'result');
+
+        return count(array_filter($handles, is_resource(...)));
     }
 
     private function startAt(int $time): void
