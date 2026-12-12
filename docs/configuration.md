@@ -392,9 +392,9 @@ collectors: Logs, Events, Profiling, Database, Console, Mail when `yiisoft/maile
 collectors the application registers under `collectors`. The Request, User, and Asset Bundles collectors are not part of
 a console capture. When the command ends, the capture is handed to `Yii3\Debug\Capture\DeferredCapture` and written when
 `yiisoft/yii-console` dispatches its `ApplicationShutdown` event, after the logger flush of the console terminate event.
-When Symfony rethrows an error after termination, the capture uses the exit code derived from the exception. For
-normal completion or a suppressed error, it reads the terminate event when the capture is written, after later
-listeners have had a chance to change the exit code.
+When Symfony rethrows an error after termination, the capture uses the exit code derived from the exception. For normal
+completion or a suppressed error, it reads the terminate event when the capture is written, after later listeners have
+had a chance to change the exit code.
 
 The Console panel is laid out like the Request panel: an overview with the command line, the exit code, the command
 name, the handler class, the duration, the user, the peak memory, and the working directory, the exception the command
