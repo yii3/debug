@@ -7,7 +7,12 @@ namespace Yii3\Debug\Tests\Console;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Collector\CollectorCoordinator;
 use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore, StorageException};
-use PHPUnit\Framework\Attributes\{DataProviderExternal, Group, RequiresOperatingSystemFamily};
+use PHPUnit\Framework\Attributes\{
+    DataProviderExternal,
+    Group,
+    RequiresOperatingSystemFamily,
+    RequiresPhpExtension,
+};
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Application;
@@ -222,6 +227,70 @@ final class ConsoleCaptureTest extends TestCase
         );
     }
 
+    public function testExitCodeChangedAfterTerminationIsStoredByTheShutdownFallback(): void
+    {
+        $capture = $this->consoleCapture();
+
+        $command = new GreetCommandStub();
+
+        $terminate = self::terminateEvent($command, 130);
+
+        $capture->onCommand(self::commandEvent($command));
+        $capture->onTerminate($terminate);
+        $terminate->setExitCode(143);
+
+        $this->runShutdown();
+
+        self::assertSame(
+            [['yii app:greet World', 143]],
+            $this->rows(),
+            'Status code must be the exit code the event reports at shutdown.',
+        );
+        self::assertSame(
+            143,
+            $this->snapshot()->exitCode,
+            'Console panel must receive the final exit code.',
+        );
+    }
+
+    public function testExitCodeSetByALaterTerminateListenerIsStored(): void
+    {
+        $capture = $this->consoleCapture();
+
+        $application = ConsoleApplicationFactory::create(
+            [
+                ConsoleCommandEvent::class => [$capture->onCommand(...)],
+                ConsoleTerminateEvent::class => [
+                    $capture->onTerminate(...),
+                    static function (ConsoleTerminateEvent $event): void {
+                        $event->setExitCode(2);
+                    },
+                ],
+            ],
+            [new ExitCodeCommandStub()],
+        );
+
+        $returned = $application->run(self::input('app:exit'), new BufferedOutput());
+
+        $this->deferredCapture->finalize();
+
+        self::assertSame(
+            2,
+            $returned,
+            'Application must return the code the later listener set.',
+        );
+        self::assertSame(
+            [['yii app:exit', 2]],
+            $this->rows(),
+            'Status code must be the code the application returned.',
+        );
+        self::assertSame(
+            2,
+            $this->snapshot()->exitCode,
+            'Console panel must receive the code the application returned.',
+        );
+    }
+
     public function testFailedCommandRecordsItsException(): void
     {
         self::application($this->consoleCapture())->run(self::input('app:fail'), new BufferedOutput());
@@ -316,6 +385,7 @@ final class ConsoleCaptureTest extends TestCase
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
+    #[RequiresPhpExtension('posix')]
     public function testProcessOwnerIsEmptyWhenTheUserIsUnknown(): void
     {
         MockerState::addCondition(
@@ -432,6 +502,7 @@ final class ConsoleCaptureTest extends TestCase
     }
 
     #[RequiresOperatingSystemFamily('Linux')]
+    #[RequiresPhpExtension('posix')]
     public function testSucceededCommandIsWrittenWithItsRedactedInput(): void
     {
         $application = self::application($this->consoleCapture());

@@ -8,16 +8,23 @@ use PHPForge\Debug\Collector\CollectorCoordinator;
 use PHPForge\Debug\Storage\{RequestSummary, SnapshotStore};
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Xepozz\InternalMocker\MockerState;
 use Yii3\Debug\Capture\CaptureWriter;
-use Yii3\Debug\Collector\{ConsoleCollector, DbCollector};
+use Yii3\Debug\Collector\{ConsoleCollector, DbCollector, MailCollector};
 use Yii3\Debug\Console\CommandInvocation;
+use Yii3\Debug\Mail\MailFileStore;
 use Yii3\Debug\Middleware\ToolbarOptions;
 use Yii3\Debug\Tests\Support\TemporaryDirectory;
+use Yiisoft\Mailer\Event\AfterSend;
+use Yiisoft\Mailer\Message;
 
 use function array_keys;
+use function time;
+use function touch;
 
 /**
- * Unit tests for {@see CaptureWriter} writing a capture with or without collectors and rotating the history.
+ * Unit tests for {@see CaptureWriter} writing a capture with or without collectors, rotating the history, and keeping
+ * the mail files of a capture still in progress.
  */
 #[Group('capture')]
 final class CaptureWriterTest extends TestCase
@@ -53,6 +60,54 @@ final class CaptureWriterTest extends TestCase
             [2, 1],
             [$snapshot?->summary->sqlCount, $snapshot?->summary->excessiveCallersCount],
             'Summary must count the queries and their excessive callers.',
+        );
+    }
+
+    public function testWriteKeepsTheMailFilesOfACaptureStillInProgress(): void
+    {
+        $store = $this->store();
+
+        $start = time() - 90_000;
+
+        MockerState::addCondition(
+            'Yii3\\Debug\\Mail',
+            'time',
+            [],
+            $start,
+        );
+
+        $command = new MailCollector(new MailFileStore("{$this->root}/mail"));
+
+        $command->startup();
+        $command->collect(new AfterSend(new Message(from: 'a@example.com', to: 'b@example.com', textBody: 'Body')));
+
+        $file = $command->mailFiles()[0] ?? '';
+
+        touch("{$this->root}/mail/{$file}", $start);
+
+        $request = new CollectorCoordinator([new MailCollector(new MailFileStore("{$this->root}/mail"))]);
+
+        $request->startup();
+
+        (new CaptureWriter($store, new ToolbarOptions(), $request))
+            ->write(RequestSummary::create('request')->withRequest('/contact', 'POST', '127.0.0.1', 2.0));
+
+        self::assertFileExists(
+            "{$this->root}/mail/{$file}",
+            'A capture still in progress must keep its file.',
+        );
+
+        (new CaptureWriter($store, new ToolbarOptions(), new CollectorCoordinator([$command])))
+            ->write(RequestSummary::create('command')->withRequest('yii app:report', 'CONSOLE', '', 1.0));
+
+        self::assertSame(
+            [$file],
+            $store->readSnapshot('command')?->summary->mailFiles,
+            'The capture must record its file once written.',
+        );
+        self::assertFileExists(
+            "{$this->root}/mail/{$file}",
+            'The recorded file must remain downloadable.',
         );
     }
 

@@ -15,6 +15,7 @@ use function is_array;
 use function is_scalar;
 use function preg_match;
 use function str_replace;
+use function strlen;
 
 /**
  * Describes one console command run, with its input redacted by the capture policy.
@@ -126,10 +127,12 @@ final readonly class CommandInvocation
     }
 
     /**
-     * Returns the options passed on the command line, keyed by name, leaving out those holding their default value.
+     * Returns the options passed on the command line, keyed by name in definition order, with the value they are bound
+     * to.
      *
-     * An option counts as passed when its long name, its negation, or one of its shortcuts appears before the `--`
-     * separator.
+     * An option counts as passed when its long name or its negation appears before the `--` separator, or one of its
+     * shortcuts does, alone or after other flag shortcuts in the same token: in `-vt3`, `-v` and `-t` are both passed.
+     * A passed value equal to the default is kept.
      *
      * @param Command $command Command about to run.
      * @param InputInterface $input Input bound to the definition of the command.
@@ -138,11 +141,17 @@ final readonly class CommandInvocation
      */
     private static function passedOptions(Command $command, InputInterface $input): array
     {
+        $options = $command->getDefinition()->getOptions();
+
+        $shortcuts = self::shortcutOptions('-', $options, $input);
+
         $passed = [];
 
-        foreach ($command->getDefinition()->getOptions() as $option) {
-            if ($input->hasParameterOption(self::spellings($option), true)) {
-                $passed[$option->getName()] = $input->getOption($option->getName());
+        foreach ($options as $option) {
+            $name = $option->getName();
+
+            if (($shortcuts[$name] ?? false) || $input->hasParameterOption(self::spellings($option), true)) {
+                $passed[$name] = $input->getOption($name);
             }
         }
 
@@ -150,30 +159,53 @@ final readonly class CommandInvocation
     }
 
     /**
-     * Returns every spelling of an option on the command line.
+     * Returns the names of the options whose shortcut appears right after a prefix of a token before the `--`
+     * separator, following combined shortcuts as Symfony reads them.
+     *
+     * After a single-character flag shortcut the next character names another option, while an option that accepts a
+     * value takes the rest of the token as its value.
+     *
+     * @param string $prefix `-` followed by the flag shortcuts already read from the token.
+     * @param array<InputOption> $options Options of the command definition.
+     * @param InputInterface $input Input bound to the definition of the command.
+     *
+     * @return array<string, true> Names of the options passed through a shortcut.
+     */
+    private static function shortcutOptions(string $prefix, array $options, InputInterface $input): array
+    {
+        $passed = [];
+
+        foreach ($options as $option) {
+            $shortcut = $option->getShortcut();
+
+            foreach ($shortcut === null ? [] : explode('|', $shortcut) as $alias) {
+                $spelling = $prefix . $alias;
+
+                if ($input->hasParameterOption($spelling, true)) {
+                    $passed[$option->getName()] = true;
+
+                    if (!$option->acceptValue() && strlen($alias) === 1) {
+                        $passed += self::shortcutOptions($spelling, $options, $input);
+                    }
+                }
+            }
+        }
+
+        return $passed;
+    }
+
+    /**
+     * Returns the long spellings of an option on the command line.
      *
      * @param InputOption $option Option to spell.
      *
-     * @return list<string> Long name, negation when the option is negatable, and each shortcut.
+     * @return list<string> Long name, and its negation when the option is negatable.
      */
     private static function spellings(InputOption $option): array
     {
         $name = $option->getName();
-        $spellings = ["--{$name}"];
 
-        if ($option->isNegatable()) {
-            $spellings[] = "--no-{$name}";
-        }
-
-        $shortcut = $option->getShortcut();
-
-        if ($shortcut !== null) {
-            foreach (explode('|', $shortcut) as $alias) {
-                $spellings[] = "-{$alias}";
-            }
-        }
-
-        return $spellings;
+        return $option->isNegatable() ? ["--{$name}", "--no-{$name}"] : ["--{$name}"];
     }
 
     /**

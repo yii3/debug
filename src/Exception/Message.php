@@ -49,6 +49,13 @@ enum Message: string
     case CAPTURED_MAIL_FILE_PERSIST_FAILED = 'Unable to persist captured mail file: %s';
 
     /**
+     * Indicates that the lease keeping the `.eml` files of a capture in progress from reconciliation was not taken.
+     *
+     * Format: "Unable to lease captured mail files for the capture in progress: %s"
+     */
+    case CAPTURED_MAIL_LEASE_FAILED = 'Unable to lease captured mail files for the capture in progress: %s';
+
+    /**
      * Indicates that a collector registration key does not match the ID the collector declares.
      *
      * Format: "Debug collector registered as \"%s\" must match its ID \"%s\"."

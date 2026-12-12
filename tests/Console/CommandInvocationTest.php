@@ -21,6 +21,20 @@ use Yii3\Debug\Tests\Support\Stubs\Console\GreetCommandStub;
 #[Group('console')]
 final class CommandInvocationTest extends TestCase
 {
+    public function testCombinedShortcutsKeepEveryPassedOptionRedacted(): void
+    {
+        self::assertSame(
+            [
+                'secret' => '[redacted]',
+                'times' => '1',
+                'verbose' => true,
+                'no-interaction' => true,
+            ],
+            self::invocation(new ArgvInput(['yii', 'app:greet', '-vt1', '-nshunter2']))->options,
+            'Every combined option must be kept in definition order, the secret redacted.',
+        );
+    }
+
     /**
      * @param list<string> $arguments Process arguments after the entry script.
      * @param string $commandLine Expected redacted command line.

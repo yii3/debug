@@ -173,7 +173,10 @@ final class ConsoleCapture
     /**
      * Hands the capture of the outermost command to the shutdown phase once the command ended.
      *
-     * The exit code the event reports becomes the status code of the manifest row.
+     * The exit code is read from the event when the capture is written, after every terminate listener ran, so a code
+     * a later listener sets becomes the status code of the manifest row, as the console application returns it. The
+     * PHP shutdown fallback reads it the same way, for example after a signal stopped the command and the console
+     * application exited with the code of the event.
      *
      * @param ConsoleTerminateEvent $event Event the console application dispatches after a command ran.
      *
@@ -195,10 +198,10 @@ final class ConsoleCapture
 
         $this->active = null;
 
-        $exitCode = $event->getExitCode();
-
         $this->deferredCapture->disarm();
-        $this->deferredCapture->defer($this->finalizer(static fn(): RequestSummary => $active['summary']($exitCode)));
+        $this->deferredCapture->defer(
+            $this->finalizer(static fn(): RequestSummary => $active['summary']($event->getExitCode())),
+        );
     }
 
     /**

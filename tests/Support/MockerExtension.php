@@ -12,7 +12,7 @@ use ReflectionClass;
 use Xepozz\InternalMocker\{Mocker, MockerState};
 
 /**
- * Replaces native functions in selected source namespaces for deterministic clock and environment readings.
+ * Replaces native functions in selected source namespaces for deterministic clock, environment, and file lock readings.
  */
 final class MockerExtension implements Extension
 {
@@ -92,6 +92,18 @@ final class MockerExtension implements Extension
                 [
                     'namespace' => 'Yii3\\Debug\\Console',
                     'name' => 'posix_getpwuid',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'flock',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'fopen',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'time',
                 ],
             ],
         );
