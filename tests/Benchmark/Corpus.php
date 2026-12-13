@@ -57,6 +57,7 @@ use Yiisoft\View\WebView;
 use function count;
 use function in_array;
 use function is_array;
+use function sprintf;
 
 final class Corpus
 {
@@ -273,11 +274,12 @@ final class Corpus
         };
 
         if ($name === 'sweep') {
-            file_put_contents($directory . '/old.eml', 'expired');
-            touch($directory . '/old.eml', 1);
+            // The store sweeps only names it generates: a send time and eight hexadecimal digits.
+            file_put_contents($directory . '/19700101-000001-00000000.eml', 'expired');
+            touch($directory . '/19700101-000001-00000000.eml', 1);
 
             for ($i = 0; $i < 128; $i++) {
-                file_put_contents($directory . "/$i.eml", 'inventory');
+                file_put_contents($directory . sprintf('/20260101-000000-%08x.eml', $i), 'inventory');
             }
         }
 
