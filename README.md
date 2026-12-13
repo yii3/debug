@@ -89,7 +89,8 @@ use Yiisoft\Router\Middleware\Router;
 
 'withMiddlewares()' => [[
     // DebugRouteMiddleware serves the debugger pages under /debug and answers 403 outside allowedIPs.
-    // RequestCaptureMiddleware captures every other request and injects the toolbar into HTML responses.
+    // RequestCaptureMiddleware captures every other request from an address in allowedIPs and injects the toolbar into
+    // its HTML responses; requests from any other address pass through uncaptured.
     ...($params['yiisoft/middleware-dispatcher']['middlewares'] ?? []),
     ErrorCatcher::class,
     Router::class,
@@ -177,9 +178,13 @@ forwarded proxy headers. Add only trusted development addresses to `allowedIPs`;
 
 Request captures redact sensitive fields and URL query values; hand the same capture policy to a provider collector that
 records user data, as the configuration reference shows. In Logs, the log message is not redacted; the PSR-3 context is
-redacted by the capture policy; SQL diagnostics can include substituted query values. Treat stored captures as sensitive
-and review them before sharing. In the Events panel, context capture and source traces are disabled by default; this
-does not affect source traces in Logs or Database.
+redacted by the capture policy; SQL diagnostics can include substituted query values. Console redaction covers the
+Console panel and the rebuilt command line only: the console error listener of `yiisoft/yii-console` logs the exception
+message as text, so a secret the Console panel shows as `[redacted]` reaches Logs as thrown. SQL, log text, dumps, and
+mail content are raw diagnostics. Treat stored captures as sensitive, use synthetic data, and review them before
+sharing. In the Events panel, context capture and source traces are disabled by default; this does not affect source
+traces in Logs or Database. See
+[Redaction scope](https://github.com/yii3/debug/blob/main/docs/configuration.md#redaction-scope).
 
 ## Documentation
 
@@ -226,6 +231,11 @@ source is unavailable or does not match, use the [repository guides](#documentat
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/yii3/debug/badge?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/yii3/debug)
 [![Zizmor](https://img.shields.io/github/actions/workflow/status/yii3/debug/security.yml?style=for-the-badge&label=Zizmor&logo=github)](https://github.com/yii3/debug/actions/workflows/security.yml)
+
+## Benchmarks
+
+[![Tally](https://img.shields.io/github/actions/workflow/status/yii3/debug/benchmark.yml?style=for-the-badge&label=Tally&logo=github)](https://github.com/yii3/debug/actions/workflows/benchmark.yml)
+[![PHPBench](https://img.shields.io/github/actions/workflow/status/yii3/debug/benchmark.yml?style=for-the-badge&label=PHPBench&logo=github)](https://github.com/yii3/debug/actions/workflows/benchmark.yml)
 
 ## Built with AI
 

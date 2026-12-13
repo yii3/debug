@@ -19,7 +19,7 @@ use Yiisoft\User\CurrentUser;
 
 use function get_object_vars;
 use function is_array;
-use function method_exists;
+use function is_callable;
 
 /**
  * Captures the current `yiisoft/user` identity and its `yiisoft/rbac` roles and permissions for the User panel.
@@ -153,8 +153,8 @@ final class UserCollector implements CollectorInterface, RequestObserverInterfac
     /**
      * Returns the raw attributes of an identity.
      *
-     * The configured reader wins; otherwise `toArray()` or `jsonSerialize()` supply them when they return an array, and
-     * the public properties are the fallback.
+     * The configured reader wins. Otherwise each source is tried in turn, and the first one that returns an array
+     * supplies them: a callable `toArray()`, then `jsonSerialize()`, then the public properties.
      *
      * @param IdentityInterface $identity Identity of the authenticated user.
      *
@@ -166,13 +166,25 @@ final class UserCollector implements CollectorInterface, RequestObserverInterfac
             return ($this->identityData)($identity);
         }
 
-        $data = match (true) {
-            method_exists($identity, 'toArray') => $identity->toArray(),
-            $identity instanceof JsonSerializable => $identity->jsonSerialize(),
-            default => null,
-        };
+        $toArray = [$identity, 'toArray'];
 
-        return is_array($data) ? $data : get_object_vars($identity);
+        if (is_callable($toArray)) {
+            $data = $toArray();
+
+            if (is_array($data)) {
+                return $data;
+            }
+        }
+
+        if ($identity instanceof JsonSerializable) {
+            $data = $identity->jsonSerialize();
+
+            if (is_array($data)) {
+                return $data;
+            }
+        }
+
+        return get_object_vars($identity);
     }
 
     /**

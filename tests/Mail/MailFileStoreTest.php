@@ -21,9 +21,11 @@ use function file_put_contents;
 use function fileperms;
 use function function_exists;
 use function glob;
+use function is_link;
 use function mkdir;
 use function posix_geteuid;
 use function scandir;
+use function symlink;
 use function time;
 use function touch;
 use function umask;
@@ -35,6 +37,15 @@ use const DIRECTORY_SEPARATOR;
  */
 final class MailFileStoreTest extends TestCase
 {
+    /**
+     * Name in the sixteen-digit format of the development builds before the first release.
+     */
+    private const string LEGACY = '20260819-154950-0123456789abcdef.eml';
+    /**
+     * Name in the format the store generates.
+     */
+    private const string STORED = '20261212-150022-0000000a.eml';
+
     private string $root = '';
 
     public function testReconcileAndRemoveEndTheLeaseOfThisProcess(): void
@@ -83,8 +94,8 @@ final class MailFileStoreTest extends TestCase
         $start = time() - 90_000;
 
         mkdir($mail);
-        file_put_contents("{$mail}/stored.eml", 'stored');
-        touch("{$mail}/stored.eml", $start);
+        file_put_contents("{$mail}/" . self::STORED, 'stored');
+        touch("{$mail}/" . self::STORED, $start);
         file_put_contents("{$mail}/{$start}-0123456789abcdef.lease", '');
 
         (new MailFileStore($mail))->reconcile([]);
@@ -100,44 +111,63 @@ final class MailFileStoreTest extends TestCase
     {
         $mail = "{$this->root}/mail";
 
+        $names = [
+            'referenced' => '20261212-150022-0000000a.eml',
+            'orphan' => '20261212-150022-0000000b.eml',
+            'boundary' => '20261212-150022-0000000c.eml',
+            'fresh' => '20261212-150022-0000000d.eml',
+            'legacy' => self::LEGACY,
+            'unrelated' => 'notes.eml',
+        ];
+
         mkdir($mail);
         file_put_contents("{$this->root}/outside.eml", 'outside');
 
         do {
             $now = time();
 
-            foreach (['referenced', 'orphan', 'boundary', 'fresh'] as $name) {
-                file_put_contents("{$mail}/{$name}.eml", $name);
+            foreach ($names as $name) {
+                file_put_contents("{$mail}/{$name}", $name);
             }
 
             file_put_contents("{$mail}/aged.txt", 'aged');
 
-            touch("{$mail}/referenced.eml", $now - 90_000);
-            touch("{$mail}/orphan.eml", $now - 90_000);
-            touch("{$mail}/boundary.eml", $now - 86_400);
-            touch("{$mail}/fresh.eml", $now - 86_399);
+            touch("{$mail}/{$names['referenced']}", $now - 90_000);
+            touch("{$mail}/{$names['orphan']}", $now - 90_000);
+            touch("{$mail}/{$names['boundary']}", $now - 86_400);
+            touch("{$mail}/{$names['fresh']}", $now - 86_399);
+            touch("{$mail}/{$names['legacy']}", $now - 90_000);
+            touch("{$mail}/{$names['unrelated']}", $now - 90_000);
             touch("{$mail}/aged.txt", $now - 90_000);
 
-            (new MailFileStore($mail))->reconcile(new ArrayIterator(['referenced.eml', '../outside.eml']));
+            (new MailFileStore($mail))->reconcile(new ArrayIterator([$names['referenced'], '../outside.eml']));
         } while (time() !== $now);
 
         clearstatcache();
 
         self::assertFileExists(
-            "{$mail}/referenced.eml",
+            "{$mail}/{$names['referenced']}",
             'Referenced mail must survive.',
         );
         self::assertFileDoesNotExist(
-            "{$mail}/orphan.eml",
+            "{$mail}/{$names['orphan']}",
             'Aged orphan must be removed.',
         );
         self::assertFileDoesNotExist(
-            "{$mail}/boundary.eml",
+            "{$mail}/{$names['boundary']}",
             'Mail exactly at the cutoff must be removed.',
         );
         self::assertFileExists(
-            "{$mail}/fresh.eml",
+            "{$mail}/{$names['fresh']}",
             'Mail inside the grace period must survive.',
+        );
+        self::assertFileDoesNotExist(
+            "{$mail}/{$names['legacy']}",
+            'Aged orphan with a legacy name must be removed.',
+        );
+        self::assertFileExists(
+            "{$mail}/{$names['unrelated']}",
+            'An `.eml` file the store did not name must survive.',
         );
         self::assertFileExists(
             "{$mail}/aged.txt",
@@ -160,8 +190,8 @@ final class MailFileStoreTest extends TestCase
         $file = $running->write('running');
 
         touch("{$mail}/{$file}", $start);
-        file_put_contents("{$mail}/before.eml", 'before');
-        touch("{$mail}/before.eml", $start - 1);
+        file_put_contents("{$mail}/" . self::STORED, 'before');
+        touch("{$mail}/" . self::STORED, $start - 1);
 
         (new MailFileStore($mail))->reconcile([]);
 
@@ -170,7 +200,7 @@ final class MailFileStoreTest extends TestCase
             'A file stored since the running lease started must survive.',
         );
         self::assertFileDoesNotExist(
-            "{$mail}/before.eml",
+            "{$mail}/" . self::STORED,
             'An aged orphan stored before the lease started must be removed.',
         );
         self::assertNotNull(
@@ -195,24 +225,86 @@ final class MailFileStoreTest extends TestCase
     {
         $mail = "{$this->root}/mail";
 
+        $first = '20261212-150022-0000000a.eml';
+        $second = '20261212-150022-0000000b.eml';
+
         mkdir($mail);
-        file_put_contents("{$mail}/first.eml", 'first');
-        file_put_contents("{$mail}/second.eml", 'second');
+        file_put_contents("{$mail}/{$first}", 'first');
+        file_put_contents("{$mail}/{$second}", 'second');
+        file_put_contents("{$mail}/notes.eml", 'notes');
+        file_put_contents("{$mail}/1797087622-02303db18be0a962.lease", '');
         file_put_contents("{$this->root}/outside.eml", 'outside');
 
-        (new MailFileStore($mail))->remove(['first.eml', '../outside.eml', 'unknown.eml']);
+        (new MailFileStore($mail))->remove(
+            [$first, '../outside.eml', '20261212-150022-0000000c.eml', 'notes.eml', '1797087622-02303db18be0a962.lease'],
+        );
 
         self::assertFileDoesNotExist(
-            "{$mail}/first.eml",
+            "{$mail}/{$first}",
             'Listed file must be removed.',
         );
         self::assertFileExists(
-            "{$mail}/second.eml",
+            "{$mail}/{$second}",
             'Unlisted file must survive.',
+        );
+        self::assertFileExists(
+            "{$mail}/notes.eml",
+            'A file the store did not name must survive.',
+        );
+        self::assertFileExists(
+            "{$mail}/1797087622-02303db18be0a962.lease",
+            'A lease file must survive.',
         );
         self::assertFileExists(
             "{$this->root}/outside.eml",
             'Path traversal must not reach outside files.',
+        );
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testRemoveLeavesSymbolicLinksAndTheirTargetsInPlace(): void
+    {
+        $mail = "{$this->root}/mail";
+
+        mkdir($mail);
+        file_put_contents("{$this->root}/outside", 'outside');
+        symlink("{$this->root}/outside", "{$mail}/" . self::STORED);
+
+        (new MailFileStore($mail))->remove([self::STORED]);
+
+        self::assertTrue(
+            is_link("{$mail}/" . self::STORED),
+            'A link must not be removed.',
+        );
+        self::assertFileExists(
+            "{$this->root}/outside",
+            'The link target must survive.',
+        );
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testResolveRejectsSymbolicLinks(): void
+    {
+        $mail = "{$this->root}/mail";
+
+        $inside = '20261212-150022-0000000b.eml';
+        $outside = '20261212-150022-0000000c.eml';
+
+        mkdir($mail);
+        file_put_contents("{$mail}/" . self::STORED, 'stored');
+        file_put_contents("{$this->root}/outside", 'outside');
+        symlink("{$mail}/" . self::STORED, "{$mail}/{$inside}");
+        symlink("{$this->root}/outside", "{$mail}/{$outside}");
+
+        $store = new MailFileStore($mail);
+
+        self::assertNull(
+            $store->resolve($inside),
+            'A link to a stored file must not resolve.',
+        );
+        self::assertNull(
+            $store->resolve($outside),
+            'A link leaving the mail directory must not resolve.',
         );
     }
 
@@ -221,27 +313,62 @@ final class MailFileStoreTest extends TestCase
         $mail = "{$this->root}/mail";
 
         mkdir($mail);
-        file_put_contents("{$mail}/stored.eml", 'stored');
+        mkdir("{$mail}/20261212-150022-0000000d.eml");
+        file_put_contents("{$mail}/" . self::STORED, 'stored');
+        file_put_contents("{$mail}/" . self::LEGACY, 'legacy');
+        file_put_contents("{$mail}/notes.eml", 'notes');
+        file_put_contents("{$mail}/1797087622-02303db18be0a962.lease", '');
         file_put_contents("{$this->root}/outside.eml", 'outside');
 
         $store = new MailFileStore($mail);
 
         self::assertSame(
-            $mail . DIRECTORY_SEPARATOR . 'stored.eml',
-            $store->resolve('stored.eml'),
+            $mail . DIRECTORY_SEPARATOR . self::STORED,
+            $store->resolve(self::STORED),
             'Stored file must resolve inside the mail directory.',
         );
-        self::assertNull(
-            $store->resolve('../outside.eml'),
-            'Traversal must not resolve.',
+        self::assertSame(
+            $mail . DIRECTORY_SEPARATOR . self::LEGACY,
+            $store->resolve(self::LEGACY),
+            'A file with a legacy name must resolve.',
         );
-        self::assertNull(
-            $store->resolve('unknown.eml'),
-            'Unknown file must not resolve.',
-        );
-        self::assertNull(
-            $store->resolve('..'),
-            'Parent directory must not resolve.',
+
+        $rejected = [
+            '../outside.eml' => 'Traversal',
+            '20261212-150022-0000000c.eml' => 'Unknown file',
+            '..' => 'Parent directory',
+            'notes.eml' => 'A file the store did not name',
+            '1797087622-02303db18be0a962.lease' => 'A lease file',
+            '20261212-150022-0000000d.eml' => 'A directory',
+            'x' . self::STORED => 'A prefixed name',
+            self::STORED . '.txt' => 'A suffixed name',
+            self::STORED . "\n" => 'A name with a trailing line break',
+            '20261212-150022-0000000A.eml' => 'An uppercase suffix',
+            '20261212-150022-0123456789ab.eml' => 'A twelve-digit suffix',
+        ];
+
+        foreach ($rejected as $name => $case) {
+            self::assertNull(
+                $store->resolve($name),
+                "{$case} must not resolve.",
+            );
+        }
+    }
+
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testResolveThroughALinkedMailDirectory(): void
+    {
+        $real = "{$this->root}/real";
+        $mail = "{$this->root}/mail";
+
+        mkdir($real);
+        file_put_contents("{$real}/" . self::STORED, 'stored');
+        symlink($real, $mail);
+
+        self::assertSame(
+            $mail . DIRECTORY_SEPARATOR . self::STORED,
+            (new MailFileStore($mail))->resolve(self::STORED),
+            'A linked mail directory must still resolve its files.',
         );
     }
 
@@ -386,6 +513,38 @@ final class MailFileStoreTest extends TestCase
         );
     }
 
+    public function testWriteLogsAndReturnsEmptyNameWhenOnlyPartOfTheContentIsWritten(): void
+    {
+        // Reports three of the seven bytes as written; without a file mode, no later step notices the missing file.
+        MockerState::addCondition('Yii3\\Debug\\Mail', 'file_put_contents', [], 3, true);
+
+        $mail = "{$this->root}/mail";
+        $logger = new RecordingLoggerStub();
+
+        $file = (new MailFileStore($mail, fileMode: null, logger: $logger))->write('content');
+
+        self::assertSame(
+            '',
+            $file,
+            'A short write must yield no file name.',
+        );
+        self::assertSame(
+            [],
+            glob("{$mail}/*.eml"),
+            'No partial file may remain.',
+        );
+        self::assertCount(
+            1,
+            $logger->records,
+            'Failure must be logged once.',
+        );
+        self::assertStringStartsWith(
+            'Unable to persist captured mail file: ' . $mail . DIRECTORY_SEPARATOR,
+            $logger->records[0][1],
+            'Warning must name the file path.',
+        );
+    }
+
     public function testWriteLogsAWarningWhenTheLeaseCannotBeTaken(): void
     {
         MockerState::addCondition('Yii3\\Debug\\Mail', 'flock', [], false, true);
@@ -410,6 +569,34 @@ final class MailFileStoreTest extends TestCase
             ],
             $logger->records,
             'Missing lease must be logged once as a warning.',
+        );
+    }
+
+    public function testWriteStoresContentInADirectoryAnotherProcessCreatedConcurrently(): void
+    {
+        $mail = "{$this->root}/mail";
+
+        // The other process creates the directory between the existence check and this process's attempt.
+        MockerState::addCondition(
+            'Yii3\\Debug\\Mail',
+            'mkdir',
+            [$mail, 0o700, true],
+            static fn(string $directory, int $mode, bool $recursive): bool => !mkdir($directory, $mode, $recursive),
+        );
+
+        $logger = new RecordingLoggerStub();
+
+        $file = (new MailFileStore($mail, logger: $logger))->write('content');
+
+        self::assertSame(
+            'content',
+            file_get_contents("{$mail}/{$file}"),
+            'The message must be stored in the directory the other process created.',
+        );
+        self::assertSame(
+            [],
+            $logger->records,
+            'A concurrently created directory is not a failure.',
         );
     }
 

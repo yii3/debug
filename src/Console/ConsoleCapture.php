@@ -11,6 +11,7 @@ use PHPForge\Debug\Instrumentation\InstrumentationGuard;
 use PHPForge\Debug\Storage\{RequestSummary, SnapshotStore};
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Event\{ConsoleCommandEvent, ConsoleErrorEvent, ConsoleTerminateEvent};
+use Throwable;
 use Yii3\Debug\Capture\{CaptureWriter, DeferredCapture};
 use Yii3\Debug\Collector\ConsoleCollector;
 use Yii3\Debug\Middleware\ToolbarOptions;
@@ -43,6 +44,11 @@ use function uniqid;
  *
  * The manifest row uses the method `CONSOLE`, the redacted command line as its URL, the exit code as its status code,
  * and the name of the process owner, when `ext-posix` is available, in place of the client address.
+ *
+ * The exit code is the command result the console application reports, not the status the process exits with: a
+ * console runner that receives an exception the application rethrows may exit with a code of its own. The start time,
+ * the duration, and the peak memory of the row and of the Profiling panel are measured for the process, so in a process
+ * that runs several captured commands they cover the work since the process started, not each command alone.
  */
 final class ConsoleCapture
 {
@@ -106,17 +112,25 @@ final class ConsoleCapture
      * shutdown; its exit code is then `255` after a fatal error and `0` otherwise, because PHP does not report the
      * status passed to `exit`.
      *
+     * The command counts as started only once the pending capture was written and the collectors started, so a failure
+     * of either leaves no command open: a later command is captured as the outermost one even when the failed command
+     * never reports its termination.
+     *
      * @param ConsoleCommandEvent $event Event the console application dispatches before running a command.
      *
-     * @throws \Throwable when the pending capture cannot be written or a collector cannot start.
+     * @throws Throwable when the pending capture cannot be written or a collector cannot start.
      */
     public function onCommand(ConsoleCommandEvent $event): void
     {
-        if ($this->depth++ > 0) {
+        if ($this->depth > 0) {
+            $this->depth++;
+
             return;
         }
 
         $this->deferredCapture->finalize();
+
+        $this->depth++;
 
         $command = $event->getCommand();
 
@@ -132,7 +146,14 @@ final class ConsoleCapture
             self::workingDirectory(),
         );
 
-        $this->collectorCoordinator->startup();
+        try {
+            // The coordinator stops the collectors it started before rethrowing a startup failure.
+            $this->collectorCoordinator->startup();
+        } catch (Throwable $failure) {
+            $this->depth--;
+
+            throw $failure;
+        }
 
         $this->collector()?->collectCommand($invocation);
 
@@ -183,7 +204,7 @@ final class ConsoleCapture
      *
      * @param ConsoleTerminateEvent $event Event the console application dispatches after a command ran.
      *
-     * @throws \Throwable when a capture still pending cannot be written.
+     * @throws Throwable when a capture still pending cannot be written.
      */
     public function onTerminate(ConsoleTerminateEvent $event): void
     {
@@ -315,7 +336,7 @@ final class ConsoleCapture
     }
 
     /**
-     * Returns the start of the process, shared by the summary and the Profiling panel.
+     * Returns the start of the process, shared by the summary and the Profiling panel of every command it captures.
      *
      * @return float Process start, in seconds.
      */

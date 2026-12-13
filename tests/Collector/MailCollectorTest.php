@@ -434,21 +434,21 @@ final class MailCollectorTest extends TestCase
         $mail = "{$this->root}/mail";
 
         mkdir($mail);
-        file_put_contents("{$mail}/evicted.eml", 'evicted');
-        file_put_contents("{$mail}/orphan.eml", 'orphan');
-        touch("{$mail}/orphan.eml", time() - 90_000);
+        file_put_contents("{$mail}/20261212-150022-0000000e.eml", 'evicted');
+        file_put_contents("{$mail}/20261212-150022-0000000f.eml", 'orphan');
+        touch("{$mail}/20261212-150022-0000000f.eml", time() - 90_000);
 
         $collector = $this->collector();
 
-        $collector->removeFiles(['evicted.eml']);
+        $collector->removeFiles(['20261212-150022-0000000e.eml']);
         $collector->reconcileFiles([]);
 
         self::assertFileDoesNotExist(
-            "{$mail}/evicted.eml",
+            "{$mail}/20261212-150022-0000000e.eml",
             'Evicted file must be removed.',
         );
         self::assertFileDoesNotExist(
-            "{$mail}/orphan.eml",
+            "{$mail}/20261212-150022-0000000f.eml",
             'Aged orphan must be reconciled.',
         );
     }

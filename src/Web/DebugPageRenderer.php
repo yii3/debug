@@ -9,7 +9,7 @@ use PHPForge\Debug\Helper\{Format, Icon, Text};
 use PHPForge\Debug\Panel\Config\ConfigPanel;
 use PHPForge\Debug\Panel\{PanelRenderContext, PanelRenderer, PanelTitle};
 use PHPForge\Debug\PhpInfo\{PhpInfoDataNormalizer, PhpInfoRenderer};
-use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary};
+use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore};
 use PHPForge\Debug\View\Sidebar\{SidebarNavItem, SidebarNavigation, SidebarRenderer, SidebarSnapshot, SidebarView};
 use PHPForge\Debug\View\ViewMessage;
 use Throwable;
@@ -75,6 +75,9 @@ final class DebugPageRenderer
      * @param ToolbarOptions $options Settings carrying the route prefix; used only when `$urls` is `null`.
      * @param DebugUrlGenerator|null $urls Generator building every debugger URL, or `null` to build them on the route
      * prefix of `$options` alone.
+     * @param SnapshotStore|null $store Store the sidebar navigator reads the neighbor captures from, so a link to a
+     * capture lacking the current panel opens its automatic panel instead; `null` keeps the current panel in every
+     * navigator link.
      */
     public function __construct(
         private readonly WebView $view,
@@ -83,6 +86,7 @@ final class DebugPageRenderer
         string $viewPath,
         ToolbarOptions $options = new ToolbarOptions(),
         DebugUrlGenerator|null $urls = null,
+        private readonly SnapshotStore|null $store = null,
     ) {
         $this->viewPath = rtrim($viewPath, '/');
         $this->urls = $urls ?? new DebugUrlGenerator($options->routePrefix);
@@ -515,6 +519,34 @@ final class DebugPageRenderer
     }
 
     /**
+     * Returns the panel a navigator link opens in a neighbor capture.
+     *
+     * From Request or Console the link opens the automatic panel, so moving between HTTP and console captures lands on
+     * the one each capture holds. The configuration page stays open everywhere. Any other panel stays open when the
+     * neighbor capture holds it, as a payload or a failure, and gives way to the automatic panel otherwise, so the link
+     * never leads to a panel the capture lacks.
+     *
+     * @param string $tag Neighbor capture the link opens.
+     * @param string $panelId Panel open on the current page.
+     *
+     * @return string Panel ID the link opens.
+     */
+    private function navigationPanel(string $tag, string $panelId): string
+    {
+        if (in_array($panelId, ['request', 'console'], true)) {
+            return 'auto';
+        }
+
+        if ($panelId === 'config' || $this->store === null) {
+            return $panelId;
+        }
+
+        $snapshot = $this->store->readSnapshot($tag);
+
+        return isset($snapshot->panels[$panelId]) || isset($snapshot->failures[$panelId]) ? $panelId : 'auto';
+    }
+
+    /**
      * Renders the debugger shell around already-composed page content.
      *
      * @param string $title Document title.
@@ -639,8 +671,8 @@ final class DebugPageRenderer
      * @param string $title Card heading.
      * @param bool $isCursor Whether the navigator buttons act as a grid cursor.
      * @param string $cursorInitTag Capture the cursor lands on; empty to start at the newest one.
-     * @param string $panelId Panel the navigator buttons keep open; from Request or Console they open the automatic
-     * panel, so moving between HTTP and console captures lands on the one each capture holds.
+     * @param string $panelId Panel the navigator buttons keep open, as {@see navigationPanel()} resolves it for each
+     * neighbor capture.
      *
      * @return SidebarSnapshot Snapshot card view-model.
      */
@@ -652,7 +684,7 @@ final class DebugPageRenderer
         string $cursorInitTag = '',
         string $panelId = 'config',
     ): SidebarSnapshot {
-        $navigationPanelId = in_array($panelId, ['request', 'console'], true) ? 'auto' : $panelId;
+        $navigationUrl = fn(string $tag): string => $this->viewUrl($tag, $this->navigationPanel($tag, $panelId));
 
         $tags = array_keys($manifest);
         $requestCount = count($tags);
@@ -668,10 +700,10 @@ final class DebugPageRenderer
             new SidebarNavigation(
                 isCursor: $isCursor,
                 cursorInitTag: $cursorInitTag,
-                newestUrl: $newestTag === null ? '' : $this->viewUrl($newestTag, $navigationPanelId),
-                oldestUrl: $oldestTag === null ? '' : $this->viewUrl($oldestTag, $navigationPanelId),
-                newerUrl: $newerTag === null ? '' : $this->viewUrl($newerTag, $navigationPanelId),
-                olderUrl: $olderTag === null ? '' : $this->viewUrl($olderTag, $navigationPanelId),
+                newestUrl: $newestTag === null ? '' : $navigationUrl($newestTag),
+                oldestUrl: $oldestTag === null ? '' : $navigationUrl($oldestTag),
+                newerUrl: $newerTag === null ? '' : $navigationUrl($newerTag),
+                olderUrl: $olderTag === null ? '' : $navigationUrl($olderTag),
                 isNewest: $index === 0 || $index === false,
                 isOldest: $index === false || $index === $requestCount - 1,
                 hasNewer: $index !== false && $index > 0,

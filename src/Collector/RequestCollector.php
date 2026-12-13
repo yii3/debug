@@ -23,6 +23,8 @@ use function min;
 use function preg_replace_callback;
 use function reset;
 use function str_ends_with;
+use function str_replace;
+use function str_starts_with;
 use function stripos;
 use function strlen;
 use function strtolower;
@@ -135,7 +137,7 @@ final class RequestCollector implements CollectorInterface, RequestObserverInter
             'FILES' => self::uploadedFiles($request->getUploadedFiles()),
             'GET' => $request->getQueryParams(),
             'POST' => is_array($parsedBody) ? $parsedBody : [],
-            'SERVER' => $this->redactServerUrls($request->getServerParams()),
+            'SERVER' => $this->redactServerParams($request->getServerParams()),
             'SESSION' => [],
         ]);
     }
@@ -330,13 +332,17 @@ final class RequestCollector implements CollectorInterface, RequestObserverInter
     }
 
     /**
-     * Redacts the URLs carried by the `QUERY_STRING`, `REQUEST_URI`, and `HTTP_REFERER` server entries.
+     * Redacts the server entries that repeat request data before the capture policy applies to the whole tree.
+     *
+     * `QUERY_STRING` and `REQUEST_URI` are redacted as URLs. A string `HTTP_*` entry is the server copy of a request
+     * header, so it gets the treatment of that header: it is replaced when the policy lists the header name, rewritten
+     * as a URL when the header carries one, and redacted as text otherwise.
      *
      * @param array<array-key, mixed> $server Captured server entries.
      *
-     * @return array<array-key, mixed> Server entries with their URLs redacted.
+     * @return array<array-key, mixed> Server entries with their request data redacted.
      */
-    private function redactServerUrls(array $server): array
+    private function redactServerParams(array $server): array
     {
         foreach ($server as $name => $value) {
             if (!is_string($name) || !is_string($value)) {
@@ -351,8 +357,14 @@ final class RequestCollector implements CollectorInterface, RequestObserverInter
                 continue;
             }
 
-            if ($normalizedName === 'request_uri' || $normalizedName === 'http_referer') {
+            if ($normalizedName === 'request_uri') {
                 $server[$name] = $this->capturePolicy->redactUrl($value);
+            } elseif (str_starts_with($normalizedName, 'http_')) {
+                $header = str_replace('_', '-', substr($normalizedName, 5));
+
+                $server[$name] = $this->capturePolicy->isSensitiveKey($header)
+                    ? SensitiveDataRedactor::PLACEHOLDER
+                    : $this->redactHeaderValue($header, $value);
             }
         }
 

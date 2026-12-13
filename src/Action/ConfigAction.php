@@ -34,11 +34,18 @@ final readonly class ConfigAction implements DebugActionInterface
     ) {}
 
     /**
-     * Renders the live configuration page for the capture the query parameters select.
+     * Renders the page the `tag` and `panel` query parameters select.
+     *
+     * The `config` panel renders the live configuration of the running application, not a captured one, so it renders
+     * even when the capture is missing, for example after it left the history. The `auto` panel opens Request for an
+     * HTTP capture, Console for a console command, and the live configuration otherwise, a missing capture included.
+     * Any other panel requires the capture and that panel's payload or failure in it.
      *
      * @param ServerRequestInterface $request Incoming request carrying the query parameters.
      *
-     * @return ResponseInterface Rendered page, or a `404` response when the capture is missing.
+     * @return ResponseInterface Rendered page; a `400` response when the tag is missing or the panel is neither
+     * registered nor captured; a `404` response when a panel other than `config` or `auto` names a missing capture or a
+     * panel the capture lacks.
      */
     public function __invoke(ServerRequestInterface $request): ResponseInterface
     {

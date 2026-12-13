@@ -110,7 +110,7 @@ final class ProfilingCollector implements CollectorInterface
         $this->started = false;
         $this->messageCursor = null;
 
-        $this->target?->reset();
+        $this->target?->stopCapture();
     }
 
     /**
@@ -136,7 +136,7 @@ final class ProfilingCollector implements CollectorInterface
             }
         }
 
-        $this->target?->reset();
+        $this->target?->startCapture();
 
         $this->started = true;
     }

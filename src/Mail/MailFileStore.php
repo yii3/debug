@@ -14,13 +14,14 @@ use function basename;
 use function bin2hex;
 use function chmod;
 use function date;
-use function file_put_contents;
 use function filemtime;
 use function glob;
 use function is_dir;
 use function is_file;
-use function mkdir;
+use function preg_match;
 use function random_bytes;
+use function realpath;
+use function strlen;
 use function time;
 use function unlink;
 
@@ -30,12 +31,18 @@ use const LOCK_EX;
 /**
  * Stores the `.eml` files of captured mail messages and removes them once no retained capture refers to them.
  *
- * Only bare file names are resolved, so a name read back from a manifest or a request cannot reach outside the mail
- * directory. While a capture that stored files is in progress, the process holds a {@see MailFileLease}, so no process
- * reconciles those files away, however long the capture runs.
+ * Only a name the store generates resolves, and only to a regular file directly inside the mail directory, so a name
+ * read back from a manifest or a request never reaches a lease, a link, or a file the store did not write; removal and
+ * reconciliation share that boundary. While a capture that stored files is in progress, the process holds a
+ * {@see MailFileLease}, so no process reconciles those files away, however long the capture runs.
  */
 final readonly class MailFileStore
 {
+    /**
+     * Names the store generates: the send time and a random hexadecimal suffix of eight digits, or of sixteen digits
+     * as written by development builds before the first release.
+     */
+    private const string FILE_NAME_PATTERN = '/^\d{8}-\d{6}-(?:[0-9a-f]{8}){1,2}\.eml$/D';
     /**
      * Age, in seconds, below which an unreferenced `.eml` file is kept, so a message persisted by a capture still in
      * progress is not deleted even when its process could not take a lease.
@@ -85,7 +92,9 @@ final readonly class MailFileStore
             $referenced = array_flip([...$referencedFiles]);
 
             foreach ($paths === false ? [] : $paths as $path) {
-                if (isset($referenced[basename($path)])) {
+                $file = basename($path);
+
+                if (isset($referenced[$file]) || $this->resolve($file) === null) {
                     continue;
                 }
 
@@ -120,8 +129,8 @@ final readonly class MailFileStore
     /**
      * Deletes the `.eml` files of a capture that was evicted from history or never committed.
      *
-     * The capture of this process is no longer in progress, so its lease ends. Unsafe or unknown names are skipped. A
-     * file that cannot be deleted is left for {@see reconcile()}.
+     * The capture of this process is no longer in progress, so its lease ends. A name that does not resolve through
+     * {@see resolve()} is skipped. A file that cannot be deleted is left for {@see reconcile()}.
      *
      * @param iterable<string> $files File names recorded by the capture.
      */
@@ -139,22 +148,22 @@ final readonly class MailFileStore
     }
 
     /**
-     * Returns the absolute path of a stored `.eml` file.
+     * Returns the path of a stored `.eml` file.
      *
      * @param string $file File name as recorded by the capture or requested by the client.
      *
-     * @return string|null Path of the stored file, or `null` when the name carries a path segment or no such file
-     * exists.
+     * @return string|null Path of the stored file, or `null` when the store never generates such a name, or no regular
+     * file of that name, other than a symbolic link, lies directly inside the mail directory.
      */
     public function resolve(string $file): string|null
     {
-        if (basename($file) !== $file) {
+        if (preg_match(self::FILE_NAME_PATTERN, $file) !== 1) {
             return null;
         }
 
         $path = $this->path . DIRECTORY_SEPARATOR . $file;
 
-        return is_file($path)
+        return is_file($path) && realpath($path) === realpath($this->path) . DIRECTORY_SEPARATOR . $file
             ? $path
             : null;
     }
@@ -162,9 +171,10 @@ final readonly class MailFileStore
     /**
      * Writes one message to the mail directory under a new unique name.
      *
-     * A failure is logged and leaves no partial file behind, so the capture keeps the message without a stored file.
-     * The process takes its lease before the first file of a capture; when it cannot, the file is still written,
-     * protected by the grace period alone, and a warning is logged.
+     * A failure, including a write that stores fewer bytes than the content holds, is logged and leaves no partial file
+     * behind, so the capture keeps the message without a stored file. A mail directory another process creates at the
+     * same moment is used as is. The process takes its lease before the first file of a capture; when it cannot, the
+     * file is still written, protected by the grace period alone, and a warning is logged.
      *
      * @param string $content Message content, normally the RFC 5322 source of the sent message.
      *
@@ -177,10 +187,7 @@ final readonly class MailFileStore
         $path = $this->path . DIRECTORY_SEPARATOR . $file;
 
         try {
-            if (
-                !is_dir($this->path)
-                && (!@mkdir($this->path, $this->dirMode, true) || !@chmod($this->path, $this->dirMode))
-            ) {
+            if (!is_dir($this->path) && !$this->createDirectory()) {
                 throw new RuntimeException(
                     Message::CAPTURED_MAIL_DIRECTORY_CREATE_FAILED->getMessage($this->path),
                 );
@@ -189,7 +196,7 @@ final readonly class MailFileStore
             $leased = $this->lease->acquire();
 
             if (
-                @file_put_contents($path, $content, LOCK_EX) === false
+                @file_put_contents($path, $content, LOCK_EX) !== strlen($content)
                 || ($this->fileMode !== null && !@chmod($path, $this->fileMode))
             ) {
                 @unlink($path);
@@ -212,5 +219,19 @@ final readonly class MailFileStore
         }
 
         return $file;
+    }
+
+    /**
+     * Creates the mail directory with its mode, accepting a directory another process created at the same moment.
+     *
+     * @return bool `true` when the directory exists; `false` when it could not be created or given its mode.
+     */
+    private function createDirectory(): bool
+    {
+        if (@mkdir($this->path, $this->dirMode, true)) {
+            return @chmod($this->path, $this->dirMode);
+        }
+
+        return is_dir($this->path);
     }
 }

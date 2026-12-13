@@ -48,7 +48,7 @@ final class DbPanel implements ToolbarPanelProviderInterface
         'query',
     ];
     /**
-     * Defines the duration threshold that marks a query as critical.
+     * Defines the statement count above which the capture is critical, independent of how long the statements took.
      */
     private int|null $criticalQueryThreshold = null;
     /**

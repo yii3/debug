@@ -44,6 +44,31 @@ final class BrandPageActionsTest extends TestCase
             'Automatic legacy links must fall back to Config when Request was not captured.',
         );
     }
+    public function testConfigAndAutomaticLinksRenderTheLiveConfigurationForAMissingCapture(): void
+    {
+        $action = $this->configAction();
+
+        foreach (['config', 'auto'] as $panel) {
+            $response = $action(
+                HelperFactory::createRequest(
+                    'GET',
+                    "/debug/view?tag=missing&panel={$panel}",
+                ),
+            );
+
+            self::assertSame(
+                200,
+                $response->getStatusCode(),
+                "Panel '{$panel}' of a missing capture must still render.",
+            );
+            self::assertStringContainsString(
+                '<title>Configuration — Yii Debugger</title>',
+                (string) $response->getBody(),
+                "Panel '{$panel}' of a missing capture must open the live configuration.",
+            );
+        }
+    }
+
     public function testConfigRejectsInvalidQueries(): void
     {
         $action = $this->configAction();

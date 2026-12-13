@@ -32,6 +32,7 @@ use function json_encode;
 use function microtime;
 use function round;
 
+use const INF;
 use const JSON_THROW_ON_ERROR;
 
 /**
@@ -190,6 +191,8 @@ final class RequestCaptureMiddlewareTest extends TestCase
             }
         };
 
+        $before = microtime(true);
+
         try {
             $middleware->process(
                 HelperFactory::createRequest(
@@ -201,6 +204,8 @@ final class RequestCaptureMiddlewareTest extends TestCase
             );
         } catch (RuntimeException) {
         }
+
+        $after = microtime(true);
 
         $summaries = array_values($store->loadManifest());
 
@@ -224,9 +229,9 @@ final class RequestCaptureMiddlewareTest extends TestCase
             $summaries[0]->tag,
             'The tag must stay dot-free.',
         );
-        self::assertLessThan(
-            60.0,
-            $summaries[0]->processingTime ?? 60.0,
+        self::assertLessThanOrEqual(
+            $after - $before,
+            $summaries[0]->processingTime ?? INF,
             'Duration must stay scoped to the current request.',
         );
         self::assertSame(
@@ -522,6 +527,8 @@ final class RequestCaptureMiddlewareTest extends TestCase
             }
         };
 
+        $before = microtime(true);
+
         $response = $middleware->process(
             HelperFactory::createRequest('GET', '/', serverParams: ['REMOTE_ADDR' => '127.0.0.1']),
             $handler,
@@ -548,6 +555,8 @@ final class RequestCaptureMiddlewareTest extends TestCase
         }
 
         $deferredCapture->finalize();
+
+        $after = microtime(true);
 
         $snapshot = $store->readSnapshot($response->getHeaderLine('X-Debug-Tag'));
 
@@ -580,13 +589,14 @@ final class RequestCaptureMiddlewareTest extends TestCase
             $processingTime,
             'Duration must span the work that follows the pipeline.',
         );
-        self::assertLessThan(
-            60.0,
+        self::assertLessThanOrEqual(
+            $after - $before,
             $processingTime,
             'Duration must stay scoped to the current request.',
         );
-        self::assertLessThan(
-            20.0,
+        // The header is rounded to whole milliseconds and measured before the 20 ms of work after the pipeline.
+        self::assertLessThanOrEqual(
+            ($processingTime - 0.02) * 1000 + 0.5,
             (float) $response->getHeaderLine('X-Debug-Duration'),
             'The duration header must keep reporting handler time, in milliseconds.',
         );
@@ -1161,11 +1171,16 @@ final class RequestCaptureMiddlewareTest extends TestCase
             serverParams: ['REMOTE_ADDR' => '127.0.0.1'],
         );
 
+        $before = microtime(true);
+
         $response = MiddlewareFactory::requestCapture($store, $coordinator)
             ->process(
                 $request,
                 MiddlewareFactory::handler(HelperFactory::createResponse(204)),
             );
+
+        $after = microtime(true);
+
         $snapshot = $store->readSnapshot($response->getHeaderLine('X-Debug-Tag'));
 
         self::assertNotNull(
@@ -1191,10 +1206,10 @@ final class RequestCaptureMiddlewareTest extends TestCase
             $profiling->time,
             'Profiling capture must end after request handling while sharing the summary request origin.',
         );
-        self::assertLessThan(
-            0.05,
-            $profiling->time - $processingTime,
-            'Summary and profiling fallback timing must differ only by snapshot-capture overhead.',
+        self::assertLessThanOrEqual(
+            $after - $before,
+            $profiling->time,
+            'Summary and profiling fallback timing must share the origin of the current request.',
         );
     }
 
@@ -1402,12 +1417,15 @@ final class RequestCaptureMiddlewareTest extends TestCase
 
         $coordinator = new CollectorCoordinator([new ProfilingCollector()]);
 
+        $before = microtime(true);
+        $requestStart = $before - 5.0;
+
         $request = HelperFactory::createRequest(
             'GET',
             'https://example.test/profile',
             serverParams: [
                 'REMOTE_ADDR' => '127.0.0.1',
-                'REQUEST_TIME_FLOAT' => microtime(true) - 5.0,
+                'REQUEST_TIME_FLOAT' => $requestStart,
             ],
         );
 
@@ -1416,6 +1434,9 @@ final class RequestCaptureMiddlewareTest extends TestCase
                 $request,
                 MiddlewareFactory::handler(HelperFactory::createResponse(204)),
             );
+
+        $after = microtime(true);
+
         $snapshot = $store->readSnapshot($response->getHeaderLine('X-Debug-Tag'));
 
         self::assertNotNull(
@@ -1430,13 +1451,13 @@ final class RequestCaptureMiddlewareTest extends TestCase
 
         $profiling = ProfilingSnapshot::fromArray($snapshot->panels['profiling'], '$.panels.profiling');
 
-        self::assertGreaterThan(
-            4.0,
+        self::assertGreaterThanOrEqual(
+            $before - $requestStart,
             $profiling->time,
             'Middleware must pass the current request start timestamp to the Profiling collector.',
         );
-        self::assertLessThan(
-            60.0,
+        self::assertLessThanOrEqual(
+            $after - $requestStart,
             $profiling->time,
             'Profiling time must remain scoped to the current request.',
         );

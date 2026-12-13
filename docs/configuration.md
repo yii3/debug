@@ -50,6 +50,14 @@ The package registers two middlewares in `yiisoft/middleware-dispatcher.middlewa
 
 Both write a capture still pending from an earlier request before doing anything else, whichever of the two runs first.
 
+A debugger page is addressed as `{routePrefix}/view?tag=<tag>&panel=<id>`. The `config` panel renders the live
+configuration of the running application, not a captured one, so it renders even for a tag that has left the history.
+The `auto` panel opens Request for an HTTP capture, Console for a console command, and the live configuration otherwise,
+a missing capture included. Any other registered panel answers `404 Not Found` when the capture is missing or does not
+hold that panel, and an ID that no registered panel or stored capture knows answers `400 Bad Request`. The newer, older,
+newest, and oldest links of the sidebar keep the open panel only for a capture that holds it, and open the automatic
+panel of any other capture.
+
 The `application` block is optional. Leave it out and the Configuration panel reads the name and version from the
 Composer root package, the environment from `APP_ENV`, and the debug mode from `APP_DEBUG`; every key you declare wins
 over the runtime value.
@@ -232,6 +240,59 @@ return [
 ];
 ```
 
+## Redaction scope
+
+The capture policy applies to:
+
+- The Request panel: header values, query values, cookies, parsed and raw bodies, and the URLs in `QUERY_STRING`,
+  `REQUEST_URI`, and URL-valued headers. A string `HTTP_*` server entry is the server copy of a request header and gets
+  the same treatment as that header: it is replaced when the policy lists the header name, rewritten as a URL when the
+  header carries one, and redacted as text otherwise. Other server entries are redacted by key only, so a value stored
+  under an environment name the policy does not list is kept as received.
+- The User identity attributes, and the PSR-3 context of each Logs row.
+- The Console panel: the arguments and options of the command, the rebuilt command line, and `key=value` fragments of
+  the exception message whose key is sensitive.
+
+Everything else is a raw diagnostic, stored as the application produced it, whatever the panel's escaping or collapsed
+details hide on screen:
+
+- Log message text. The console error listener of `yiisoft/yii-console` formats the exception class, message, and
+  location into the log message, so a secret the Console panel shows as `[redacted]` appears in Logs as thrown. Keep
+  secrets out of exception messages, or sanitize the message in the application's own error listener.
+- SQL text and query values in Database, Logs, Profiling, and the EXPLAIN response.
+- Dumped values, including the values of sensitive-looking keys.
+- Mail: the addresses, including Bcc, the subject, the body, the headers, and the stored `.eml` file.
+
+Use synthetic data, disable the collectors you do not need, and never publish or share the capture directories.
+
+## Upgrading to the Console panel
+
+The built-in Console panel reserves the ID `console`. `Yii3\Debug\Panel\BuiltInPanelList::fromMap()` now requires a
+`console` entry, even when console capture stays disabled, so the earlier nine-panel map fails with the message
+`Built-in debug panel "console" is missing.` The package's own `BuiltInPanelList` definition already passes the entry;
+an application that builds the list itself adds it:
+
+```php
+use PHPForge\Debug\Helper\Trace;
+use Yii3\Debug\Panel\{BuiltInPanelList, ConsolePanel};
+
+BuiltInPanelList::fromMap(
+    [
+        // ... the request, log, event, profiling, db, mail, user, dump, and asset panels.
+        'console' => new ConsolePanel(Trace::create()),
+    ],
+);
+```
+
+Resolve `ConsolePanel` from the container instead when the application configures `traceLine` or `tracePathMappings`, so
+the panel renders source links with the configured trace.
+
+A collector or panel the application registers under `console` now replaces the built-in one instead of adding an
+extension. `position` is rejected for a built-in ID, and only the built-in collector receives the command, its
+exception, and its exit code. Rename such an entry together with the ID its classes return from `id()`, or replace the
+built-in pair on purpose by registering both the collector and the panel under `console` without `position`; replacing
+one side alone hands the other a payload it does not read.
+
 ## Upgrading from the extensions flags
 
 The `extensions` block is gone, and `config/di-web.php` reads `collectors` and `panels` alone. The key is ignored, so an
@@ -283,16 +344,43 @@ final class CachePanel implements ContextAwarePanelInterface
 }
 ```
 
-After:
+After, as a complete panel:
 
 ```php
 use Yii3\Debug\Panel\{ExtensionPanelInterface, PanelRenderInput};
 
 final class CachePanel implements ExtensionPanelInterface
 {
+    public function hasContent(array $payload): bool
+    {
+        return $payload !== [];
+    }
+
+    public function icon(): string
+    {
+        return 'db';
+    }
+
+    public function id(): string
+    {
+        return 'cache';
+    }
+
+    public function name(): string
+    {
+        return 'Cache';
+    }
+
     public function render(PanelRenderInput $input): string
     {
-        // reads $input->payload, and $input->context or $input->summary when it needs them
+        $operations = $input->payload['operations'] ?? [];
+
+        // Reads $input->context or $input->summary as well when the presentation needs them.
+        return sprintf(
+            '<p>%d cache operations in %s</p>',
+            is_array($operations) ? count($operations) : 0,
+            htmlspecialchars($input->summary->url),
+        );
     }
 }
 ```
@@ -396,6 +484,16 @@ When Symfony rethrows an error after termination, the capture uses the exit code
 completion or a suppressed error, it reads the terminate event when the capture is written, after later listeners have
 had a chance to change the exit code.
 
+The stored exit code is the command result the console application reports, not the status the process exits with. An
+application that lets a command exception propagate, for example with `setCatchExceptions(false)`, hands it to the
+console runner, and the `ConsoleApplicationRunner` of `yiisoft/yii-runner-console` then exits with its own code (`1`),
+while History and the Console panel keep the code derived from the exception.
+
+Timing is measured for the process: the row starts at the process start (`REQUEST_TIME_FLOAT`), and its duration and
+peak memory, like those of the Profiling panel, cover everything the process did until the capture is written. A process
+that runs several captured commands, such as a test harness reusing one application, reports for each command the time
+and peak memory since the process started.
+
 The Console panel is laid out like the Request panel: an overview with the command line, the exit code, the command
 name, the handler class, the duration, the user, the peak memory, and the working directory, the exception the command
 threw with the source locations it passed through, and the arguments by name and the options passed on the command line.
@@ -428,12 +526,16 @@ a fatal error and `0` otherwise. A process killed by a signal the console applic
 
 The Console panel stores the exception class, message, origin, and stack frames, but not the stack-trace text PHP
 renders, because that text repeats call arguments such as a rejected option value. An exception message is stored as
-thrown, apart from `key=value` fragments whose key is sensitive by default.
+thrown, apart from `key=value` fragments whose key is sensitive by default. That redaction covers the Console panel and
+the rebuilt command line only: the application's console error listener logs the message unredacted into Logs. See
+[Redaction scope](#redaction-scope).
 
 Console captures share `storage.path` and `historySize` with the HTTP captures, so frequent commands rotate requests out
 of History. Run the commands as the user the Web server runs as, or adjust `storage.dirMode` and `storage.fileMode`,
 because the default modes let only the owner read a capture. Add long-running commands, such as workers, to
-`skipCommands`: a captured command keeps every log message, event, and query in memory until it ends.
+`skipCommands`: a captured command keeps every log message, event, and query in memory until it ends. The debugger log
+and profiler targets keep messages only while a capture is collecting, so a skipped command, or a console process that
+never enables the capture, retains none of them.
 
 ## Automatic wiring
 
@@ -457,10 +559,14 @@ needed.
   which the `yiisoft/mailer-symfony` definition gets through autowiring. With that adapter installed, the body, headers,
   and stored file come from the Symfony email it sends, as in the Yii2 debugger. Each message is stored under
   `storage.mailPath`, downloaded from `{routePrefix}/download-mail?file=<name>`, and deleted when its capture leaves the
-  history. Each process holds an empty `.lease` file locked until its capture is published or abandoned. Before
-  publishing, the writer lists the mail files and checks which leases still protect them. After publication it deletes
-  unprotected files at least a day old that the committed manifest does not reference. A lease that cannot be inspected
-  still protects its files. An unlocked lease left by a dead process is removed once it is a day old.
+  history. Only a name the debugger generates is served or deleted, and only as a regular file directly inside that
+  directory: a lease, a symbolic link, or any other file there is never served, removed, or reconciled. The Mail column
+  of History counts the messages sent, like the Mail panel; a message whose file could not be stored keeps its panel row
+  without a file, and the store logs a warning through the application logger, which then appears in Logs. Each process
+  holds an empty `.lease` file locked until its capture is published or abandoned. Before publishing, the writer lists
+  the mail files and checks which leases still protect them. After publication it deletes unprotected files at least a
+  day old that the committed manifest does not reference. A lease that cannot be inspected still protects its files. An
+  unlocked lease left by a dead process is removed once it is a day old.
 - `Yiisoft\User\CurrentUser` is read by `Yii3\Debug\Collector\UserCollector` when `yiisoft/user` is installed; without
   it the User collector is not registered and the User panel never appears, and a container that defines no current user
   records nothing. The identity is read when the response leaves the application, before the session closes. A guest
@@ -479,9 +585,9 @@ needed.
 Both groups must belong to the provider and bootstrap groups the application runner loads, and the decorations are
 idempotent, so an application wiring the connection itself keeps working.
 
-The User panel reads the identity attributes from `toArray()`, then `jsonSerialize()` when it returns an array, then the
-public properties. An identity that wraps an entity exposes none of its own, so give the collector a reader in
-`user.identityData`:
+The User panel reads the identity attributes from the first source that returns an array: a public `toArray()`, then
+`jsonSerialize()`, then the public properties. An identity that wraps an entity exposes none of its own, so give the
+collector a reader in `user.identityData`:
 
 ```php
 use App\Identity\UserIdentity;
@@ -508,6 +614,12 @@ unconfigured when one binding cannot represent all captured connections.
 `yiisoft/log.targets`, so the application must build its logger from `$params['yiisoft/log']['targets']`. The
 `yiisoft/app` template already builds the logger this way; see the complete
 [logger definition](examples.md#configure-application-metadata-and-log-targets).
+
+The package defines `Yii3\Debug\Log\DebugLogTarget` and `Yii3\Debug\Profiling\DebugProfilerTarget` as capture-only
+targets: they keep messages from the start of a capture until it is written, and drop every message outside a capture.
+The targets join the logger and the profiler of every runner, including a console runner without command capture, so a
+worker process does not accumulate messages. A target constructed directly, without `captureOnly: true`, keeps every
+message until it is reset.
 
 An application that hardcodes its target list keeps working, but its Logs panel stays empty. A template that relies on
 the `?? [StreamTarget::class]` fallback needs no parameters of its own: the merged key bypasses that fallback, yet it

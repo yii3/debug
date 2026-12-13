@@ -5,20 +5,27 @@ declare(strict_types=1);
 namespace Yii3\Debug\Tests\Capture;
 
 use PHPForge\Debug\Collector\CollectorCoordinator;
-use PHPForge\Debug\Storage\{RequestSummary, SnapshotStore};
+use PHPForge\Debug\Panel\Log\{LogRow, LogSnapshot};
+use PHPForge\Debug\Panel\Mail\{MailEntry, MailSnapshot};
+use PHPForge\Debug\Storage\{HydrationException, RequestSummary, SnapshotStore};
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Xepozz\InternalMocker\MockerState;
 use Yii3\Debug\Capture\CaptureWriter;
-use Yii3\Debug\Collector\{ConsoleCollector, DbCollector, MailCollector};
+use Yii3\Debug\Collector\{ConsoleCollector, DbCollector, LogCollector, MailCollector};
 use Yii3\Debug\Console\CommandInvocation;
+use Yii3\Debug\Exception\Message as ErrorMessage;
+use Yii3\Debug\Log\DebugLogTarget;
 use Yii3\Debug\Mail\MailFileStore;
 use Yii3\Debug\Middleware\ToolbarOptions;
+use Yii3\Debug\Tests\Support\Stubs\PayloadCollectorStub;
 use Yii3\Debug\Tests\Support\TemporaryDirectory;
+use Yiisoft\Log\Logger;
 use Yiisoft\Mailer\Event\AfterSend;
 use Yiisoft\Mailer\Message;
 
 use function array_keys;
+use function array_map;
 use function file_put_contents;
 use function glob;
 use function time;
@@ -34,6 +41,41 @@ use const DIRECTORY_SEPARATOR;
 final class CaptureWriterTest extends TestCase
 {
     private string $root = '';
+
+    public function testThrowHydrationExceptionAndRemoveTheMailFilesWhenTheSnapshotCannotBeAssembled(): void
+    {
+        $store = $this->store();
+
+        $mail = new MailCollector(new MailFileStore("{$this->root}/mail"));
+        $coordinator = new CollectorCoordinator([$mail, new PayloadCollectorStub('db', ['own' => true])]);
+
+        $coordinator->startup();
+        $mail->collect(new AfterSend(new Message(from: 'a@example.com', to: 'b@example.com', textBody: 'Body')));
+
+        $file = $mail->mailFiles()[0] ?? '';
+
+        self::assertFileExists(
+            "{$this->root}/mail/{$file}",
+            'The message must have been stored.',
+        );
+
+        try {
+            (new CaptureWriter($store, new ToolbarOptions(), $coordinator))->write(RequestSummary::create('invalid'));
+
+            self::fail('The replacement Database payload must be rejected.');
+        } catch (HydrationException) {
+            self::assertSame(
+                [],
+                glob("{$this->root}/mail/*"),
+                'The unsaved mail file and the lease must be removed.',
+            );
+            self::assertSame(
+                [],
+                $store->loadManifest(),
+                'Nothing may be committed.',
+            );
+        }
+    }
 
     public function testWriteCapturesTheCollectorsAndCountsTheQueries(): void
     {
@@ -64,6 +106,56 @@ final class CaptureWriterTest extends TestCase
             [2, 1],
             [$snapshot?->summary->sqlCount, $snapshot?->summary->excessiveCallersCount],
             'Summary must count the queries and their excessive callers.',
+        );
+    }
+
+    public function testWriteCountsTheMessagesWhoseFileCouldNotBeStored(): void
+    {
+        $store = $this->store();
+
+        $blocker = "{$this->root}/blocker";
+
+        file_put_contents($blocker, 'not a directory');
+
+        $target = new DebugLogTarget();
+        $logger = new Logger([$target]);
+        $mail = new MailCollector(new MailFileStore("{$blocker}/mail", logger: $logger));
+        $coordinator = new CollectorCoordinator([new LogCollector($target, $logger), $mail]);
+
+        $coordinator->startup();
+        $mail->collect(new AfterSend(new Message(from: 'a@example.com', to: 'b@example.com', textBody: 'Body')));
+
+        (new CaptureWriter($store, new ToolbarOptions(), $coordinator))
+            ->write(RequestSummary::create('mail')->withRequest('/contact', 'POST', '127.0.0.1', 2.0));
+
+        $snapshot = $store->readSnapshot('mail');
+
+        self::assertSame(
+            [
+                1,
+                [],
+            ],
+            [
+                $snapshot?->summary->mailCount,
+                $snapshot?->summary->mailFiles,
+            ],
+            'History must count the message without recording a file.',
+        );
+        self::assertSame(
+            [''],
+            array_map(
+                static fn(MailEntry $entry): string => $entry->getFile(),
+                MailSnapshot::fromArray($snapshot->panels['mail'] ?? null, '$.panels.mail')->entries(),
+            ),
+            'Mail panel must keep the message without a file.',
+        );
+        self::assertContains(
+            ErrorMessage::CAPTURED_MAIL_DIRECTORY_CREATE_FAILED->getMessage("{$blocker}/mail"),
+            array_map(
+                static fn(LogRow $row): string => $row->message,
+                LogSnapshot::fromArray($snapshot->panels['log'] ?? null, '$.panels.log')->entries(),
+            ),
+            'Logs must explain the missing file.',
         );
     }
 
@@ -139,8 +231,8 @@ final class CaptureWriterTest extends TestCase
         $file = $command->mailFiles()[0] ?? '';
 
         touch("{$mail}/{$file}", $start);
-        file_put_contents("{$mail}/orphan.eml", 'orphan');
-        touch("{$mail}/orphan.eml", $start - 1);
+        file_put_contents("{$mail}/20261212-150022-0000000f.eml", 'orphan');
+        touch("{$mail}/20261212-150022-0000000f.eml", $start - 1);
 
         // Publish the command and release its lease just before the request enumerates the leases.
         $publishing = false;
@@ -176,7 +268,7 @@ final class CaptureWriterTest extends TestCase
             'A mail file protected first by a lease and then by the manifest must survive.',
         );
         self::assertFileDoesNotExist(
-            "{$mail}/orphan.eml",
+            "{$mail}/20261212-150022-0000000f.eml",
             'Reconciliation must still remove a genuinely abandoned file.',
         );
         self::assertSame(

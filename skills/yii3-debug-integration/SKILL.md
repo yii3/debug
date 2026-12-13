@@ -129,6 +129,12 @@ captured; an unknown command name is not captured, while a command given an inva
 Console and HTTP captures share storage and `historySize`; when the CLI user differs from the Web server user, the
 default `0700`/`0600` modes hide the console captures from the debugger pages.
 
+Console redaction covers the Console panel and the rebuilt command line only. The `yiisoft/yii-console` error listener
+logs the exception message as text, so a secret in it reaches Logs unredacted; SQL, log text, dumps, and mail content
+are raw diagnostics. Use synthetic data and never share capture directories. `console` is a reserved built-in ID: an
+application that calls `Yii3\Debug\Panel\BuiltInPanelList::fromMap()` itself must add a `console` entry, and its own
+collector or panel registered as `console` replaces the built-in one.
+
 ## Keep optional integrations in their owners
 
 The adapter owns the built-in collectors and framework wiring. `php-forge/debug` owns portable collector and panel
