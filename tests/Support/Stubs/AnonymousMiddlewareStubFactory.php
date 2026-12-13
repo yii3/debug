@@ -70,9 +70,12 @@ final class AnonymousMiddlewareStubFactory
             public function __construct(private readonly array|null $debugInfo) {}
 
             /**
+             * Declares no native return type, because PHP 8.6 deprecates a nullable one; a direct call still returns
+             * `null`.
+             *
              * @return array<string, mixed>|null
              */
-            public function __debugInfo(): array|null
+            public function __debugInfo()
             {
                 return $this->debugInfo;
             }

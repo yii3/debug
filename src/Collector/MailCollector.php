@@ -16,6 +16,7 @@ use Yii3\Debug\Mail\MailFileStore;
 use Yiisoft\Mailer\Event\AfterSend;
 use Yiisoft\Mailer\MessageInterface;
 
+use function count;
 use function implode;
 use function is_array;
 use function is_int;
@@ -163,6 +164,18 @@ final class MailCollector implements CollectorInterface
     public function mailFiles(): array
     {
         return $this->storedFiles;
+    }
+
+    /**
+     * Returns the number of messages captured since the capture started.
+     *
+     * A message whose `.eml` file could not be stored still counts, so the number matches the rows of the Mail panel.
+     *
+     * @return int Number of captured messages.
+     */
+    public function messageCount(): int
+    {
+        return count($this->messages);
     }
 
     /**

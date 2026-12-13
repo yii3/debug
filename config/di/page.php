@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PHPForge\Debug\Storage\SnapshotStore;
 use Yii3\Debug\{ConfigDataFactory, ExtensionRegistry};
 use Yii3\Debug\Panel\{
     AssetPanel,
@@ -18,7 +19,7 @@ use Yii3\Debug\Panel\{
 };
 use Yii3\Debug\Web\DebugPageRenderer;
 use Yiisoft\Aliases\Aliases;
-use Yiisoft\Definitions\DynamicReference;
+use Yiisoft\Definitions\{DynamicReference, Reference};
 
 if (!(require dirname(__DIR__) . '/enabled.php')) {
     return [];
@@ -63,6 +64,7 @@ return [
             'viewPath' => DynamicReference::to(
                 static fn(Aliases $aliases): string => $aliases->get($config['viewPath']),
             ),
+            'store' => Reference::to(SnapshotStore::class),
         ],
         'withExtensionPanels()' => [
             DynamicReference::to(

@@ -252,14 +252,18 @@ final class ProfilingCollectorTest extends TestCase
         try {
             $collector = new ProfilingCollector();
 
+            $requestStart = microtime(true) - 5.0;
+
             $collector->startup();
             $collector->collectRequest(
                 HelperFactory::createRequest(
-                    serverParams: ['REQUEST_TIME_FLOAT' => microtime(true) - 5.0],
+                    serverParams: ['REQUEST_TIME_FLOAT' => $requestStart],
                 ),
             );
 
+            $before = microtime(true);
             $snapshot = Captured::profiling($collector);
+            $after = microtime(true);
 
             $collector->shutdown();
         } finally {
@@ -274,13 +278,13 @@ final class ProfilingCollectorTest extends TestCase
             $snapshot,
             'An active collector must expose a snapshot.',
         );
-        self::assertGreaterThan(
-            4.0,
+        self::assertGreaterThanOrEqual(
+            $before - $requestStart,
             $snapshot->time,
             'Timing must anchor on the current PSR-7 request start timestamp.',
         );
-        self::assertLessThan(
-            60.0,
+        self::assertLessThanOrEqual(
+            $after - $requestStart,
             $snapshot->time,
             'Timing must ignore a stale worker-global request timestamp.',
         );
@@ -298,9 +302,11 @@ final class ProfilingCollectorTest extends TestCase
             $collector = new ProfilingCollector();
 
             $collector->startup();
-            $collector->collectRequest(HelperFactory::createRequest());
 
+            $before = microtime(true);
+            $collector->collectRequest(HelperFactory::createRequest());
             $snapshot = Captured::profiling($collector);
+            $after = microtime(true);
 
             $collector->shutdown();
         } finally {
@@ -320,8 +326,8 @@ final class ProfilingCollectorTest extends TestCase
             $snapshot->time,
             'Fallback timing must not be negative.',
         );
-        self::assertLessThan(
-            60.0,
+        self::assertLessThanOrEqual(
+            $after - $before,
             $snapshot->time,
             'Fallback timing must use the current time rather than worker-global state.',
         );
@@ -331,10 +337,16 @@ final class ProfilingCollectorTest extends TestCase
     {
         $collector = new ProfilingCollector();
 
+        $requestStart = microtime(true) - 5.0;
+
         $collector->startup();
-        $collector->collectRequestStart(microtime(true) - 5.0);
+        $collector->collectRequestStart($requestStart);
+
+        $before = microtime(true);
 
         $snapshot = Captured::profiling($collector);
+
+        $after = microtime(true);
 
         $collector->shutdown();
 
@@ -342,13 +354,13 @@ final class ProfilingCollectorTest extends TestCase
             $snapshot,
             'An active collector must expose a snapshot.',
         );
-        self::assertGreaterThan(
-            4.0,
+        self::assertGreaterThanOrEqual(
+            $before - $requestStart,
             $snapshot->time,
             'The middleware-resolved request timestamp must become the profiling origin.',
         );
-        self::assertLessThan(
-            60.0,
+        self::assertLessThanOrEqual(
+            $after - $requestStart,
             $snapshot->time,
             'The resolved timestamp must remain scoped to the current request.',
         );

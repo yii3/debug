@@ -34,6 +34,7 @@ use Yii3\Debug\Tests\Support\Stubs\Console\{
     NestedCommandStub,
 };
 use Yii3\Debug\Tests\Support\{ConsoleApplicationFactory, TemporaryDirectory};
+use Yii3\Debug\Tests\Support\Stubs\FailingStartupCollectorStub;
 
 use function array_key_exists;
 use function array_keys;
@@ -141,6 +142,51 @@ final class ConsoleCaptureTest extends TestCase
             [],
             $this->store->readSnapshot($this->tags()[0] ?? '')?->panels,
             'A removed collector must leave no panel.',
+        );
+    }
+
+    public function testCollectorStartupFailureLeavesNoCommandOpen(): void
+    {
+        $capture = new ConsoleCapture(
+            new CollectorCoordinator([$this->collector, new FailingStartupCollectorStub()]),
+            $this->store,
+            new ToolbarOptions(),
+            $this->deferredCapture,
+        );
+
+        $command = new GreetCommandStub();
+
+        try {
+            $capture->onCommand(self::commandEvent($command));
+
+            self::fail('The collector startup must fail.');
+        } catch (RuntimeException $failure) {
+            self::assertSame(
+                FailingStartupCollectorStub::MESSAGE,
+                $failure->getMessage(),
+                'The startup failure must be rethrown.',
+            );
+        }
+
+        self::assertNull(
+            $this->collector->capture(),
+            'Collectors started before the failure must be stopped.',
+        );
+        self::assertSame(
+            [],
+            $this->shutdown,
+            'A command that failed to start must arm nothing.',
+        );
+
+        $capture->onCommand(self::commandEvent($command));
+        $capture->onTerminate(self::terminateEvent($command, 0));
+
+        $this->deferredCapture->finalize();
+
+        self::assertSame(
+            [['yii app:greet World', 0]],
+            $this->rows(),
+            'The next command must be captured as the outermost one.',
         );
     }
 
@@ -370,6 +416,55 @@ final class ConsoleCaptureTest extends TestCase
         );
     }
 
+    public function testFailedPendingCaptureLeavesNoCommandOpen(): void
+    {
+        $capture = $this->consoleCapture();
+
+        $command = new GreetCommandStub();
+
+        $this->deferredCapture->defer(
+            static function (): never {
+                throw new RuntimeException('Prior capture failed.');
+            },
+        );
+
+        try {
+            $capture->onCommand(self::commandEvent($command));
+
+            self::fail(
+                'The pending capture must fail.',
+            );
+        } catch (RuntimeException $failure) {
+            self::assertSame(
+                'Prior capture failed.',
+                $failure->getMessage(),
+                'The write failure must be rethrown.',
+            );
+        }
+
+        for ($run = 0; $run < 2; $run++) {
+            $capture->onCommand(self::commandEvent($command));
+            $capture->onTerminate(self::terminateEvent($command, $run));
+
+            $this->deferredCapture->finalize();
+        }
+
+        self::assertSame(
+            [
+                [
+                    'yii app:greet World',
+                    1,
+                ],
+                [
+                    'yii app:greet World',
+                    0,
+                ],
+            ],
+            $this->rows(),
+            'Both later commands must be captured.',
+        );
+    }
+
     public function testFinalizationStopsTheCollectorsEvenWhenTheWriteFails(): void
     {
         $blocked = "{$this->root}/blocked";
@@ -388,7 +483,9 @@ final class ConsoleCaptureTest extends TestCase
         try {
             $this->deferredCapture->finalize();
 
-            self::fail('The write must fail.');
+            self::fail(
+                'The write must fail.',
+            );
         } catch (StorageException) {
             self::assertNull(
                 $this->collector->capture(),
@@ -404,7 +501,12 @@ final class ConsoleCaptureTest extends TestCase
         $this->deferredCapture->finalize();
 
         self::assertSame(
-            [['yii app:outer', 0]],
+            [
+                [
+                    'yii app:outer',
+                    0,
+                ],
+            ],
             $this->rows(),
             'Only the outermost command must be captured.',
         );
@@ -429,7 +531,12 @@ final class ConsoleCaptureTest extends TestCase
         $application->run(self::input('app:exit'), new BufferedOutput());
 
         self::assertSame(
-            [['yii app:greet World', 0]],
+            [
+                [
+                    'yii app:greet World',
+                    0,
+                ],
+            ],
             $this->rows(),
             'The next command must write the pending capture first.',
         );
@@ -437,7 +544,16 @@ final class ConsoleCaptureTest extends TestCase
         $this->deferredCapture->finalize();
 
         self::assertSame(
-            [['yii app:exit', 3], ['yii app:greet World', 0]],
+            [
+                [
+                    'yii app:exit',
+                    3,
+                ],
+                [
+                    'yii app:greet World',
+                    0,
+                ],
+            ],
             $this->rows(),
             'Both commands must be captured separately.',
         );
@@ -581,13 +697,26 @@ final class ConsoleCaptureTest extends TestCase
         $owner = posix_getpwuid(posix_geteuid());
 
         self::assertSame(
-            [['yii app:greet Ann --secret=[redacted]', 0]],
+            [
+                [
+                    'yii app:greet Ann --secret=[redacted]',
+                    0,
+                ],
+            ],
             $this->rows(),
             'Exactly one row must be written, the disarmed fallback included.',
         );
         self::assertSame(
-            ['CONSOLE', $owner === false ? '' : $owner['name'], false],
-            [$summary->method, $summary->ip, $summary->ajax],
+            [
+                'CONSOLE',
+                $owner === false ? '' : $owner['name'],
+                false,
+            ],
+            [
+                $summary->method,
+                $summary->ip,
+                $summary->ajax,
+            ],
             'Row must describe a console command run by the process owner.',
         );
         self::assertMatchesRegularExpression(

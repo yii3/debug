@@ -43,8 +43,8 @@ final class RequestCaptureMiddlewareMailTest extends TestCase
         $referenced = $store->readSnapshot($first)?->summary->mailFiles[0] ?? '';
 
         touch("{$this->root}/mail/{$referenced}", time() - 90_000);
-        file_put_contents("{$this->root}/mail/orphan.eml", 'orphan');
-        touch("{$this->root}/mail/orphan.eml", time() - 90_000);
+        file_put_contents("{$this->root}/mail/20261212-150022-0000000f.eml", 'orphan');
+        touch("{$this->root}/mail/20261212-150022-0000000f.eml", time() - 90_000);
 
         $this->process($store, 50, sendMail: false);
 
@@ -53,7 +53,7 @@ final class RequestCaptureMiddlewareMailTest extends TestCase
             'A retained capture keeps its file.',
         );
         self::assertFileDoesNotExist(
-            "{$this->root}/mail/orphan.eml",
+            "{$this->root}/mail/20261212-150022-0000000f.eml",
             'An aged orphan must be removed.',
         );
     }

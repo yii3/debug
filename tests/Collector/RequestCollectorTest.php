@@ -786,6 +786,66 @@ final class RequestCollectorTest extends TestCase
         );
     }
 
+    /**
+     * @param string $header Name of the request header.
+     * @param string $serverName Server entry carrying the same header.
+     * @param string $value Raw header value.
+     * @param string $expectedValue Redacted value expected in both representations.
+     */
+    #[DataProviderExternal(RequestCollectorProvider::class, 'serverHeaderAliases')]
+    public function testCaptureRedactsServerHeaderAliasesLikeTheirHeaders(
+        string $header,
+        string $serverName,
+        string $value,
+        string $expectedValue,
+    ): void {
+        $collector = new RequestCollector(
+            capturePolicy: (new CapturePolicy())->withAdditionalSensitiveKeys(['x-tenant']),
+        );
+
+        $collector->startup();
+        $collector->collectRequest(
+            HelperFactory::createRequest(
+                uri: 'https://example.test/',
+                headers: [$header => $value],
+                serverParams: [
+                    $serverName => $value,
+                    'APP_NOTE' => 'token=kept',
+                ],
+            ),
+        );
+        $collector->collectResponse(HelperFactory::createResponse());
+
+        $data = Captured::request($collector)?->data() ?? [];
+
+        $requestHeaders = $data['requestHeaders'] ?? null;
+        $server = $data['SERVER'] ?? null;
+
+        self::assertIsArray(
+            $requestHeaders,
+            'Request headers must remain an array.',
+        );
+        self::assertIsArray(
+            $server,
+            'Server parameters must remain an array.',
+        );
+        self::assertSame(
+            $expectedValue,
+            $requestHeaders[$header] ?? null,
+            'Header form must be redacted by its syntax.',
+        );
+        self::assertSame(
+            $expectedValue,
+            $server[$serverName] ?? null,
+            'Server form must match the header form.',
+        );
+        self::assertSame(
+            'token=kept',
+            $server['APP_NOTE'] ?? null,
+            'A server entry that is not a header must keep its value.',
+        );
+    }
+
     public function testCaptureStopsReadingTheBodyAtTheFirstEmptyChunk(): void
     {
         $collector = new RequestCollector();

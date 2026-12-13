@@ -17,6 +17,8 @@ use Yii3\Debug\Collector\{
     UserCollector,
 };
 use Yii3\Debug\ExtensionRegistry;
+use Yii3\Debug\Log\DebugLogTarget;
+use Yii3\Debug\Profiling\DebugProfilerTarget;
 use Yiisoft\Mailer\Event\AfterSend;
 use Yiisoft\Mailer\MessageInterface;
 use Yiisoft\Mailer\Symfony\EmailFactory;
@@ -58,6 +60,18 @@ return [
             ],
         ),
     ),
+    // The targets join the logger and the profiler of every runner, so they retain messages only while a capture is
+    // collecting: a process that never captures, such as a worker running a skipped command, keeps none of them.
+    DebugLogTarget::class => [
+        '__construct()' => [
+            'captureOnly' => true,
+        ],
+    ],
+    DebugProfilerTarget::class => [
+        '__construct()' => [
+            'captureOnly' => true,
+        ],
+    ],
     MailCollector::class => [
         '__construct()' => [
             'emailFactory' => class_exists(EmailFactory::class)

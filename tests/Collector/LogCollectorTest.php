@@ -464,6 +464,24 @@ final class LogCollectorTest extends TestCase
         );
     }
 
+    public function testShutdownDeliversThePendingMessagesBeforeClearingTheTarget(): void
+    {
+        $target = new DebugLogTarget();
+        $logger = new Logger([$target]);
+        $collector = new LogCollector($target, $logger);
+
+        $collector->startup();
+        $logger->info('inside capture');
+        $collector->shutdown();
+        $logger->flush();
+
+        self::assertSame(
+            [],
+            $target->messages(),
+            'Messages of the stopped capture must not reach the target later.',
+        );
+    }
+
     private static function message(string $message): Message
     {
         return new Message(

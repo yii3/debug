@@ -13,7 +13,8 @@ use function is_string;
 /**
  * Streams a captured `.eml` file as an attachment, selected by its bare file name.
  *
- * A name carrying a path segment never resolves, so the endpoint serves only files the Mail collector stored.
+ * Only a name the mail store generates resolves, and only to a regular file inside the mail directory, so the endpoint
+ * serves the files the Mail collector stored and never a lease, a link, or another file.
  */
 final readonly class DownloadMailAction implements DebugActionInterface
 {
@@ -35,8 +36,8 @@ final readonly class DownloadMailAction implements DebugActionInterface
      *
      * @param ServerRequestInterface $request Incoming request carrying the query parameters.
      *
-     * @return ResponseInterface `message/rfc822` attachment, or a `404` response when the name is missing, unsafe, or
-     * unknown.
+     * @return ResponseInterface `message/rfc822` attachment, or a `404` response when the name is missing, not one the
+     * mail store generates, or names no stored file.
      */
     public function __invoke(ServerRequestInterface $request): ResponseInterface
     {

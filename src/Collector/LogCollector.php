@@ -101,12 +101,16 @@ final class LogCollector implements CollectorInterface
 
     /**
      * Stops capturing and clears the messages accumulated for the request.
+     *
+     * Pending messages are delivered first, and a capture-only target retains nothing until the next capture starts.
      */
     public function shutdown(): void
     {
         $this->started = false;
 
-        $this->flushAndReset();
+        $this->flushLogger();
+
+        $this->target->stopCapture();
     }
 
     /**
@@ -118,19 +122,11 @@ final class LogCollector implements CollectorInterface
             return;
         }
 
-        $this->flushAndReset();
-
-        $this->started = true;
-    }
-
-    /**
-     * Delivers pending messages when the request target is attached, then resets its request-scoped state.
-     */
-    private function flushAndReset(): void
-    {
         $this->flushLogger();
 
-        $this->target->reset();
+        $this->target->startCapture();
+
+        $this->started = true;
     }
 
     /**

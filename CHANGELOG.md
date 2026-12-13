@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## 0.1.4 Under development
 
 - feat: capture console commands in the built-in panel; update `debug-core` and `ui-awesome` for PHP `8.6`.
+- fix: redact server header copies, confine mail files, retain log data only while capturing, harden console and mail lifecycle, fix navigator links.
 
 ## 0.1.3 December 4, 2026
 

@@ -95,6 +95,10 @@ final class MockerExtension implements Extension
                 ],
                 [
                     'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'file_put_contents',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
                     'name' => 'flock',
                 ],
                 [
@@ -104,6 +108,10 @@ final class MockerExtension implements Extension
                 [
                     'namespace' => 'Yii3\\Debug\\Mail',
                     'name' => 'glob',
+                ],
+                [
+                    'namespace' => 'Yii3\\Debug\\Mail',
+                    'name' => 'mkdir',
                 ],
                 [
                     'namespace' => 'Yii3\\Debug\\Mail',

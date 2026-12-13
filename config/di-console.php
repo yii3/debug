@@ -26,7 +26,7 @@ if (!(require __DIR__ . '/enabled.php')) {
 }
 
 /** @var array<string, mixed> $params */
-$debug = $params['yii3/debug'];
+$debug = $params['yii3/debug'] ?? [];
 
 if (($debug['console']['enabled'] ?? false) !== true) {
     return [];

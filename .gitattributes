@@ -51,10 +51,12 @@
 /ecs.php                        export-ignore
 /infection.json*                export-ignore
 /internal                       export-ignore
+/phpbench.json                  export-ignore
 /phpstan*.neon*                 export-ignore
 /phpunit.xml.dist               export-ignore
 /rector.php                     export-ignore
 /runtime                        export-ignore
+/tally.php                      export-ignore
 /tests                          export-ignore
 /vendor                         export-ignore
 

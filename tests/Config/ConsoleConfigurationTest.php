@@ -86,6 +86,20 @@ final class ConsoleConfigurationTest extends TestCase
         );
     }
 
+    public function testConsoleGroupsStayEmptyWithoutThePackageParams(): void
+    {
+        self::assertSame(
+            [],
+            PackageConfiguration::consoleDefinitions([]),
+            'Console definitions must tolerate an aggregate without the package params.',
+        );
+        self::assertSame(
+            [],
+            PackageConfiguration::consoleEvents([]),
+            'Console events must tolerate an aggregate without the package params.',
+        );
+    }
+
     public function testContainerCapturesACommandWithTheConsoleCollectors(): void
     {
         $container = $this->container(self::enabled());

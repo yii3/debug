@@ -25,6 +25,81 @@ use Yiisoft\User\CurrentUser;
  */
 final class UserCollectorTest extends TestCase
 {
+    public function testCaptureFallsThroughIdentitySourcesThatReturnNoArray(): void
+    {
+        $nullArray = new class implements IdentityInterface, JsonSerializable {
+            public string $name = 'public';
+
+            public function getId(): string
+            {
+                return '1';
+            }
+
+            /**
+             * @return array<string, string>
+             */
+            public function jsonSerialize(): array
+            {
+                return ['name' => 'json'];
+            }
+
+            public function toArray(): null
+            {
+                return null;
+            }
+        };
+        $nothingSerialized = new class implements IdentityInterface, JsonSerializable {
+            public string $name = 'public';
+
+            public function getId(): string
+            {
+                return '2';
+            }
+
+            public function jsonSerialize(): string
+            {
+                return 'json';
+            }
+
+            public function toArray(): null
+            {
+                return null;
+            }
+        };
+        $protectedArray = new class implements IdentityInterface {
+            public string $name = 'public';
+
+            public function getId(): string
+            {
+                return '3';
+            }
+
+            /**
+             * @return array<string, string>
+             */
+            protected function toArray(): array
+            {
+                return ['name' => 'protected'];
+            }
+        };
+
+        self::assertSame(
+            ['name' => "'json'"],
+            self::capture(self::collector($nullArray))['identity'] ?? null,
+            'A serializer returning an array must follow a failed array source.',
+        );
+        self::assertSame(
+            ['name' => "'public'"],
+            self::capture(self::collector($nothingSerialized))['identity'] ?? null,
+            'Public properties must follow two failed sources.',
+        );
+        self::assertSame(
+            ['name' => "'public'"],
+            self::capture(self::collector($protectedArray))['identity'] ?? null,
+            'An array source the collector cannot call must be skipped.',
+        );
+    }
+
     public function testCaptureIsNullOutsideTheCaptureWindow(): void
     {
         $collector = new UserCollector(new ContainerStub([CurrentUser::class => self::currentUser(null)]));
@@ -136,7 +211,7 @@ final class UserCollectorTest extends TestCase
              */
             public function toArray(): array
             {
-                return ['name' => 'array'];
+                return ['name' => 'array', 'role' => 'editor'];
             }
         };
         $serializable = new class implements IdentityInterface, JsonSerializable {
@@ -152,7 +227,7 @@ final class UserCollectorTest extends TestCase
              */
             public function jsonSerialize(): array
             {
-                return ['name' => 'json'];
+                return ['name' => 'json', 'role' => 'viewer'];
             }
         };
         $scalar = new class implements IdentityInterface, JsonSerializable {
@@ -170,12 +245,12 @@ final class UserCollectorTest extends TestCase
         };
 
         self::assertSame(
-            ['name' => "'array'"],
+            ['name' => "'array'", 'role' => "'editor'"],
             self::capture(self::collector($arrayable))['identity'] ?? null,
             '`toArray()` must win over `jsonSerialize()`.',
         );
         self::assertSame(
-            ['name' => "'json'"],
+            ['name' => "'json'", 'role' => "'viewer'"],
             self::capture(self::collector($serializable))['identity'] ?? null,
             '`jsonSerialize()` must win over public properties.',
         );

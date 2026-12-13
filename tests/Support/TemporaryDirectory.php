@@ -8,6 +8,7 @@ use function array_diff;
 use function bin2hex;
 use function chmod;
 use function is_dir;
+use function is_link;
 use function mkdir;
 use function random_bytes;
 use function rmdir;
@@ -44,7 +45,7 @@ final class TemporaryDirectory
         foreach (array_diff($entries === false ? [] : $entries, ['.', '..']) as $entry) {
             $entryPath = $path . DIRECTORY_SEPARATOR . $entry;
 
-            is_dir($entryPath) ? self::remove($entryPath) : unlink($entryPath);
+            is_dir($entryPath) && !is_link($entryPath) ? self::remove($entryPath) : unlink($entryPath);
         }
 
         rmdir($path);

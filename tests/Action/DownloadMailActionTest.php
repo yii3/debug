@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Yii3\Debug\Tests\Action;
 
 use HttpSoft\Message\{ResponseFactory, StreamFactory};
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Yii3\Debug\Action\DownloadMailAction;
 use Yii3\Debug\Mail\MailFileStore;
@@ -12,17 +13,23 @@ use Yii3\Debug\Tests\Support\{HelperFactory, TemporaryDirectory};
 
 use function file_put_contents;
 use function mkdir;
+use function symlink;
 
 /**
  * Unit tests for {@see DownloadMailAction} streaming stored `.eml` files and rejecting unknown or unsafe names.
  */
 final class DownloadMailActionTest extends TestCase
 {
+    /**
+     * Name in the format the mail store generates.
+     */
+    private const string STORED = '20261212-150022-0000000a.eml';
+
     private string $root = '';
 
     public function testDownloadStreamsTheStoredMessageAsAnAttachment(): void
     {
-        $response = $this->action()(HelperFactory::createRequest(uri: '/debug/download-mail?file=stored.eml'));
+        $response = $this->action()(HelperFactory::createRequest(uri: '/debug/download-mail?file=' . self::STORED));
 
         self::assertSame(
             200,
@@ -35,7 +42,7 @@ final class DownloadMailActionTest extends TestCase
             'Body must be typed as a message.',
         );
         self::assertSame(
-            'attachment; filename="stored.eml"',
+            'attachment; filename="' . self::STORED . '"',
             $response->getHeaderLine('Content-Disposition'),
             'File must download under its stored name.',
         );
@@ -50,7 +57,16 @@ final class DownloadMailActionTest extends TestCase
     {
         $action = $this->action();
 
-        $queries = ['', '?file=', '?file[]=stored.eml', '?file=unknown.eml', '?file=../outside.eml', '?file=..'];
+        $queries = [
+            '',
+            '?file=',
+            '?file[]=' . self::STORED,
+            '?file=20261212-150022-0000000b.eml',
+            '?file=../outside.eml',
+            '?file=..',
+            '?file=notes.eml',
+            '?file=1797087622-02303db18be0a962.lease',
+        ];
 
         foreach ($queries as $query) {
             $response = $action(HelperFactory::createRequest(uri: "/debug/download-mail{$query}"));
@@ -69,12 +85,35 @@ final class DownloadMailActionTest extends TestCase
         }
     }
 
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testSymbolicLinkWithAGeneratedNameAnswersNotFound(): void
+    {
+        $link = '20261212-150022-0000000c.eml';
+
+        symlink("{$this->root}/outside.eml", "{$this->root}/mail/{$link}");
+
+        $response = $this->action()(HelperFactory::createRequest(uri: "/debug/download-mail?file={$link}"));
+
+        self::assertSame(
+            404,
+            $response->getStatusCode(),
+            'A link must not be served.',
+        );
+        self::assertSame(
+            'Mail file not found',
+            (string) $response->getBody(),
+            'The link target must not be streamed.',
+        );
+    }
+
     protected function setUp(): void
     {
         $this->root = TemporaryDirectory::create('yii3-debug-mail-download-');
 
         mkdir("{$this->root}/mail");
-        file_put_contents("{$this->root}/mail/stored.eml", "Subject: stored\r\n\r\nBody");
+        file_put_contents("{$this->root}/mail/" . self::STORED, "Subject: stored\r\n\r\nBody");
+        file_put_contents("{$this->root}/mail/notes.eml", 'notes');
+        file_put_contents("{$this->root}/mail/1797087622-02303db18be0a962.lease", '');
         file_put_contents("{$this->root}/outside.eml", 'outside');
     }
 
