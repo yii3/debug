@@ -50,6 +50,9 @@ The package registers two middlewares in `yiisoft/middleware-dispatcher.middlewa
 
 Both write a capture still pending from an earlier request before doing anything else, whichever of the two runs first.
 
+Omit `allowedIPs` to allow only `127.0.0.1` and `::1`. An empty list denies both debugger access and HTTP capture. See
+[Upgrading an empty IP allowlist](#upgrading-an-empty-ip-allowlist).
+
 A debugger page is addressed as `{routePrefix}/view?tag=<tag>&panel=<id>`. The `config` panel renders the live
 configuration of the running application, not a captured one, so it renders even for a tag that has left the history.
 The `auto` panel opens Request for an HTTP capture, Console for a console command, and the live configuration otherwise,
@@ -264,6 +267,16 @@ details hide on screen:
 - Mail: the addresses, including Bcc, the subject, the body, the headers, and the stored `.eml` file.
 
 Use synthetic data, disable the collectors you do not need, and never publish or share the capture directories.
+
+## Upgrading an empty IP allowlist
+
+Previously, an empty list passed to `IpRanges` allowed every address. A recursive parameter merge could instead keep the
+default loopback addresses. Now `'allowedIPs' => []` denies every address, including loopback. Debugger routes return
+`403 Forbidden`, and application requests proceed without a capture or toolbar.
+
+To allow access and capture, list the trusted development IPs or CIDR ranges explicitly in `yii3/debug.allowedIPs`, for
+example `'allowedIPs' => ['192.0.2.10', '2001:db8::/64']`. The package no longer adds loopback addresses to an explicit
+list. Include them if needed, or omit the key for loopback access only.
 
 ## Upgrading to the Console panel
 

@@ -19,7 +19,11 @@ if (!(require dirname(__DIR__) . '/enabled.php')) {
 /** @var array<string, mixed> $params */
 $config = $params['yii3/debug'];
 
-$allowedIpRanges = new IpRanges($config['allowedIPs']);
+// Apply defaults after the recursive parameter merge so an explicit empty list stays empty.
+$allowedIPs = array_key_exists('allowedIPs', $config) ? $config['allowedIPs'] : ['127.0.0.1', '::1'];
+
+// IpRanges treats an empty list as unrestricted. Negate both address families instead.
+$allowedIpRanges = new IpRanges($allowedIPs === [] ? [IpRanges::NEGATION_CHARACTER . IpRanges::ANY] : $allowedIPs);
 
 return [
     ToolbarOptions::class => static fn(): ToolbarOptions => ToolbarOptions::fromParams($config),
