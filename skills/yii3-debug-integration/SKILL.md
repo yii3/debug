@@ -30,15 +30,15 @@ every essential integration step and does not require excluded files. Do not sub
 
 ## Install for development only
 
-The published 0.1.0 release requires PHP 8.3 or later and Yii Config Plugin. It is available as a stable Composer
+The published 0.2.0 release requires PHP 8.3 or later and Yii Config Plugin. It is available as a stable Composer
 release, but the debugger is development-only runtime tooling, so keep it outside production installs:
 
 ```bash
-composer require --dev "yii3/debug:^0.1"
+composer require --dev "yii3/debug:^0.2"
 composer yii-config-rebuild
 ```
 
-The `^0.1` constraint selects stable releases from `0.1.0` up to, but not including, `0.2.0`. A stable Composer version
+The `^0.2` constraint selects stable releases from `0.2.0` up to, but not including, `0.3.0`. A stable Composer version
 does not promise API compatibility with future 0.x minor lines.
 
 Run this in an existing Yii 3 application. Composer must be able to resolve providers for the

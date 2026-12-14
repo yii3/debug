@@ -14,15 +14,15 @@ the aggregate groups loaded by each runner, the logger definition, and each midd
   packages.
 - A writable runtime directory outside the public Web root.
 
-Version 0.1.0 is available as a stable Composer release. The debugger remains development-only runtime tooling, so
+Version 0.2.0 is available as a stable Composer release. The debugger remains development-only runtime tooling, so
 install it in the development dependency set:
 
 ```bash
-composer require --dev "yii3/debug:^0.1"
+composer require --dev "yii3/debug:^0.2"
 composer yii-config-rebuild
 ```
 
-The `^0.1` constraint selects stable releases from `0.1.0` up to, but not including, `0.2.0`. A stable Composer version
+The `^0.2` constraint selects stable releases from `0.2.0` up to, but not including, `0.3.0`. A stable Composer version
 does not promise API compatibility with future 0.x minor lines.
 
 Keep the application's existing router and database driver. If Composer reports a missing virtual implementation, choose

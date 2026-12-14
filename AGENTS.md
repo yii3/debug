@@ -9,10 +9,11 @@ Application integration guidance lives in `skills/yii3-debug-integration/SKILL.m
 skill, client discovery, skill activation, and a working debugger request are separate results.
 
 The package publishes Yii Config Plugin groups for parameters, definitions, Web definitions, service providers,
-bootstrap callbacks, and Web events. A consuming application must compose those groups into every intended HTTP runner,
-build its logger from `yiisoft/log.targets`, and include the merged `yiisoft/middleware-dispatcher.middlewares` entries
-in each intended middleware pipeline. Do not replace application services or infer a working integration from a merge
-plan alone. `APP_ENV` must be `debug`, `dev`, or `test`; keep the debugger out of production dependencies and runtime.
+bootstrap callbacks, Web events, and the opt-in console definitions and events (`di-console`, `events-console`). A
+consuming application must compose the Web groups into every intended HTTP runner, build its logger from
+`yiisoft/log.targets`, and include the merged `yiisoft/middleware-dispatcher.middlewares` entries in each intended
+middleware pipeline. Do not replace application services or infer a working integration from a merge plan alone.
+`APP_ENV` must be `debug`, `dev`, or `test`; keep the debugger out of production dependencies and runtime.
 
 The framework-neutral contracts live in `php-forge/debug`; storage and the compiled UI live in `php-forge/debug-core`.
 Provider packages own their collectors, panels, and events. Keep those boundaries explicit and do not copy Yii 2

@@ -28,7 +28,7 @@
         "php": ">=8.3",
         "composer-runtime-api": "^2.2",
         "php-forge/debug": "^0.4.1",
-        "php-forge/debug-core": "^0.2@dev",
+        "php-forge/debug-core": "^0.2",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0",
         "psr/http-factory": "^1.1",
@@ -109,7 +109,7 @@
             "source": "skills"
         },
         "branch-alias": {
-            "dev-main": "0.2.x-dev"
+            "dev-main": "0.3.x-dev"
         },
         "config-plugin-options": {
             "source-directory": "config"

@@ -29,11 +29,11 @@ Then authorize the plugin and install both development dependencies:
 
 ```bash
 composer config allow-plugins.llm/skills true
-composer require --dev llm/skills:1.15.0 "yii3/debug:^0.1"
+composer require --dev llm/skills:1.15.0 "yii3/debug:^0.2"
 composer skills:show
 ```
 
-The `^0.1` constraint selects stable releases from `0.1.0` up to, but not including, `0.2.0`. Keeping the debugger under
+The `^0.2` constraint selects stable releases from `0.2.0` up to, but not including, `0.3.0`. Keeping the debugger under
 `require-dev` controls where it is installed; it does not mean Composer must select a development build. A stable
 Composer version does not make the 0.x API stable.
 

@@ -54,14 +54,14 @@
 
 ### Installation
 
-Requires PHP 8.3 or newer and a Yii 3 application using Yii Config Plugin. Version 0.1.0 is available as a stable
+Requires PHP 8.3 or newer and a Yii 3 application using Yii Config Plugin. Version 0.2.0 is available as a stable
 Composer release. The debugger is development-only runtime tooling, so keep it in the development dependency set:
 
 ```shell
-composer require --dev "yii3/debug:^0.1"
+composer require --dev "yii3/debug:^0.2"
 ```
 
-The `^0.1` constraint selects stable releases from `0.1.0` up to, but not including, `0.2.0`. A stable Composer version
+The `^0.2` constraint selects stable releases from `0.2.0` up to, but not including, `0.3.0`. A stable Composer version
 does not promise API compatibility with future 0.x minor lines.
 
 The application must already provide the `yiisoft/router-implementation` and `yiisoft/db-implementation` virtual
