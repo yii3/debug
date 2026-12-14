@@ -13,10 +13,10 @@ use Symfony\Component\Console\Event\{ConsoleCommandEvent, ConsoleErrorEvent, Con
 use Symfony\Component\Console\Output\BufferedOutput;
 use Yii3\Debug\Capture\DeferredCapture;
 use Yii3\Debug\Collector\{ConsoleCollector, LogCollector};
+use PHPForge\Debug\Panel\Console\ConsoleSnapshot;
 use Yii3\Debug\Console\ConsoleCapture;
 use Yii3\Debug\Log\DebugLogTarget;
 use Yii3\Debug\Middleware\ToolbarOptions;
-use Yii3\Debug\Panel\Console\ConsoleSnapshot;
 use Yii3\Debug\Tests\Support\{ConsoleApplicationFactory, TemporaryDirectory};
 use Yii3\Debug\Tests\Support\Stubs\Console\{ErrorLoggingListenerStub, RejectingCommandStub};
 use Yiisoft\Log\Logger;

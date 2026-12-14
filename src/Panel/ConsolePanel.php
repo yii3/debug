@@ -7,7 +7,7 @@ namespace Yii3\Debug\Panel;
 use PHPForge\Debug\Helper\Trace;
 use PHPForge\Debug\Storage\HydrationException;
 use PHPForge\Debug\Toolbar\ToolbarItem;
-use Yii3\Debug\Panel\Console\{ConsoleMessage, ConsoleRenderer, ConsoleSnapshot};
+use PHPForge\Debug\Panel\Console\{ConsoleMessage, ConsoleRenderer, ConsoleSnapshot};
 
 /**
  * Renders a captured console run in the layout of the Request panel.

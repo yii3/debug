@@ -7,6 +7,7 @@ namespace Yii3\Debug\Console;
 use Closure;
 use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Collector\CollectorCoordinator;
+use PHPForge\Debug\Helper\Vocabulary;
 use PHPForge\Debug\Instrumentation\InstrumentationGuard;
 use PHPForge\Debug\Storage\{RequestSummary, SnapshotStore};
 use Symfony\Component\Console\Command\Command;
@@ -15,7 +16,6 @@ use Throwable;
 use Yii3\Debug\Capture\{CaptureWriter, DeferredCapture};
 use Yii3\Debug\Collector\ConsoleCollector;
 use Yii3\Debug\Middleware\ToolbarOptions;
-use Yii3\Debug\Panel\Console\ConsoleMessage;
 
 use function basename;
 use function fnmatch;
@@ -365,7 +365,7 @@ final class ConsoleCapture
         return RequestSummary::create($tag)
             ->withRequest(
                 url: $commandLine,
-                method: ConsoleMessage::METHOD->value,
+                method: Vocabulary::CONSOLE_METHOD,
                 ip: self::processOwner(),
                 time: $start,
             )

@@ -236,7 +236,7 @@ final class DebugPageRenderer
                     JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
                 ),
                 'renderError' => $renderError,
-                'url' => Text::urlToPath($snapshot->summary->url),
+                'url' => Text::urlToPath($snapshot->summary->url, $snapshot->summary->method),
             ],
         );
 

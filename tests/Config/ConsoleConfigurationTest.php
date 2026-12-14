@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Tests\Config;
 
+use PHPForge\Debug\Capture\CapturePolicy;
+use PHPForge\Debug\Panel\Console\ConsoleSnapshot;
 use PHPForge\Debug\Storage\SnapshotStore;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Event\{ConsoleCommandEvent, ConsoleErrorEvent, ConsoleTerminateEvent};
+use RuntimeException;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Yii3\Debug\Capture\DeferredCapture;
-use Yii3\Debug\Collector\{DumpCollector, MailCollector};
-use Yii3\Debug\Console\ConsoleCapture;
+use Yii3\Debug\Collector\{ConsoleCollector, DumpCollector, MailCollector};
+use Yii3\Debug\Console\{CommandInvocation, ConsoleCapture};
 use Yii3\Debug\Tests\Support\{ConsoleApplicationFactory, PackageConfiguration, TemporaryDirectory};
 use Yii3\Debug\Tests\Support\Stubs\Console\ExitCodeCommandStub;
 use Yii3\Debug\Tests\Support\Stubs\SymfonyEventDispatcherStub;
@@ -35,6 +38,33 @@ use function is_string;
 final class ConsoleConfigurationTest extends TestCase
 {
     private string $root = '';
+
+    public function testApplicationCapturePolicyReachesTheContainerConsoleCollector(): void
+    {
+        $collector = PackageConfiguration::container(
+            definitions: [
+                CapturePolicy::class => new CapturePolicy(['pin']),
+            ],
+        )->get(ConsoleCollector::class);
+
+        self::assertInstanceOf(
+            ConsoleCollector::class,
+            $collector,
+            'Container must build the Console collector.',
+        );
+
+        $collector->startup();
+        $collector->collectCommand(
+            new CommandInvocation('app:exit', 'yii app:exit', ExitCodeCommandStub::class, [], [], ''),
+        );
+        $collector->collectError(new RuntimeException('Exit failed: pin=1234, password=kept'));
+
+        self::assertSame(
+            'Exit failed: pin=[redacted], password=[redacted]',
+            ConsoleSnapshot::fromArray($collector->capture())->exception?->getMessage(),
+            'Application policy and default keys must be redacted.',
+        );
+    }
 
     public function testConsoleEventsRouteTheSymfonyEventsToTheCapture(): void
     {

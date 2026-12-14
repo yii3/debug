@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Collector;
 
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\CollectorInterface;
 use Throwable;
 use Yii3\Debug\Console\CommandInvocation;
-use Yii3\Debug\Panel\Console\{ConsoleMessage, ConsoleSnapshot};
+use PHPForge\Debug\Panel\Console\{ConsoleMessage, ConsoleSnapshot};
 
 /**
  * Captures the console command a capture describes for the Console panel.
@@ -36,6 +37,14 @@ final class ConsoleCollector implements CollectorInterface
     private bool $started = false;
 
     /**
+     * Creates the collector with the policy redacting the exception messages.
+     *
+     * @param CapturePolicy $capturePolicy Policy redacting the sensitive assignments in the message of every exception
+     * of the chain; the container passes the application policy.
+     */
+    public function __construct(private readonly CapturePolicy $capturePolicy = new CapturePolicy()) {}
+
+    /**
      * Encodes the captured command into the Console panel payload.
      *
      * @return array<string, mixed>|null Encoded Console panel payload; `null` when the collector never started or no
@@ -56,6 +65,7 @@ final class ConsoleCollector implements CollectorInterface
             $this->exitCode,
             $this->error,
             $this->invocation->workingDirectory,
+            $this->capturePolicy,
         )->jsonSerialize();
     }
 

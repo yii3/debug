@@ -19,13 +19,13 @@ use RuntimeException;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Event\{ConsoleCommandEvent, ConsoleErrorEvent, ConsoleTerminateEvent};
 use Symfony\Component\Console\Input\{ArgvInput, ArrayInput};
+use PHPForge\Debug\Panel\Console\ConsoleSnapshot;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Xepozz\InternalMocker\MockerState;
 use Yii3\Debug\Capture\DeferredCapture;
 use Yii3\Debug\Collector\ConsoleCollector;
 use Yii3\Debug\Console\ConsoleCapture;
 use Yii3\Debug\Middleware\ToolbarOptions;
-use Yii3\Debug\Panel\Console\ConsoleSnapshot;
 use Yii3\Debug\Tests\Provider\ConsoleCaptureProvider;
 use Yii3\Debug\Tests\Support\Stubs\Console\{
     ExitCodeCommandStub,

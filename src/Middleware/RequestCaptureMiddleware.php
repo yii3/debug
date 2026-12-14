@@ -16,7 +16,7 @@ use Throwable;
 use Yii3\Debug\Capture\{CaptureWriter, DeferredCapture};
 use Yii3\Debug\Collector\{ProfilingCollector, RequestObserverInterface};
 use Yii3\Debug\Web\{DebugUrlGenerator, ToolbarRenderer};
-use Yiisoft\NetworkUtilities\{IpHelper, IpRanges};
+use Yiisoft\NetworkUtilities\IpRanges;
 
 use function http_response_code;
 use function is_float;
@@ -112,7 +112,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     {
         $this->deferredCapture?->finalize();
 
-        if ($this->urls->matchPath($request->getUri()->getPath()) !== null || $this->isAllowed($request) === false) {
+        if ($this->urls->matchPath($request->getUri()->getPath()) !== null || ClientAddress::isAllowed($request, $this->allowedIpRanges) === false) {
             return $handler->handle($request);
         }
 
@@ -161,20 +161,6 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
         $this->writer->write($summary);
 
         return $response;
-    }
-
-    /**
-     * Reads the remote address reported for the request.
-     *
-     * @param ServerRequestInterface $request Request reaching the middleware.
-     *
-     * @return string Remote address of the request, or `''` when the server did not report one.
-     */
-    private static function clientIp(ServerRequestInterface $request): string
-    {
-        $clientIp = $request->getServerParams()['REMOTE_ADDR'] ?? null;
-
-        return is_string($clientIp) && IpHelper::isIp($clientIp) ? $clientIp : '';
     }
 
     /**
@@ -360,22 +346,6 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
     }
 
     /**
-     * Returns whether the client address may reach the debugger.
-     *
-     * @param ServerRequestInterface $request Request reaching the middleware.
-     *
-     * @return bool `true` when the client address falls in an allowed range; `false` otherwise.
-     */
-    private function isAllowed(ServerRequestInterface $request): bool
-    {
-        $clientIp = $request->getServerParams()['REMOTE_ADDR'] ?? null;
-
-        return is_string($clientIp)
-            && IpHelper::isIp($clientIp)
-            && $this->allowedIpRanges->isAllowed($clientIp);
-    }
-
-    /**
      * Resolves one request-start origin shared by the summary and the profiler.
      *
      * @param ServerRequestInterface $request Request reaching the middleware.
@@ -427,7 +397,7 @@ final readonly class RequestCaptureMiddleware implements MiddlewareInterface
             ->withRequest(
                 url: $this->capturePolicy->redactUrl((string) $uri),
                 method: strtoupper($request->getMethod()),
-                ip: self::clientIp($request),
+                ip: ClientAddress::read($request),
                 time: $start,
                 ajax: strtolower($request->getHeaderLine('X-Requested-With')) === 'xmlhttprequest',
             );

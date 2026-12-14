@@ -145,6 +145,47 @@ final class HistoryGridRendererTest extends TestCase
         );
     }
 
+    public function testConsoleVerbOfAWebRequestKeepsItAWebRequest(): void
+    {
+        $summaries = [
+            'absolute-url' => RequestSummary::create('absolute-url')
+                ->withRequest('https://example.test/?_method=CONSOLE', 'CONSOLE', '127.0.0.1', 2.0)
+                ->withResponse(405),
+            'absolute-path' => RequestSummary::create('absolute-path')
+                ->withRequest('/site/index', 'CONSOLE', '127.0.0.1', 1.0)
+                ->withResponse(200),
+        ];
+
+        $html = self::flat(HistoryGridRenderer::render($summaries, ['per-page' => 'all'], '/debug'));
+
+        foreach (['405' => '4xx', '200' => '2xx'] as $code => $class) {
+            self::assertStringContainsString(
+                '<td class="yii-debug-col-num"><span class="yii-debug-method yii-debug-verb-other">CONSOLE</span></td>'
+                . '<td class="yii-debug-col-status yii-debug-col-num">'
+                . "<span class=\"yii-debug-badge yii-debug-status-{$class}\">{$code}</span></td>"
+                . '<td class="yii-debug-col-num">No</td>'
+                . '<td class="yii-debug-col-num">No</td>',
+                $html,
+                "Row must keep its verb, its HTTP status '{$code}' and read No under Console.",
+            );
+        }
+
+        self::assertSame(
+            [
+                [],
+                [
+                    'absolute-url',
+                    'absolute-path',
+                ],
+            ],
+            [
+                self::tags(HistoryGridRenderer::render($summaries, ['Debug' => ['console' => '1']], '/debug')),
+                self::tags(HistoryGridRenderer::render($summaries, ['Debug' => ['console' => '0']], '/debug')),
+            ],
+            'Console filter must list both rows as web requests.',
+        );
+    }
+
     public function testFiltersAndCurrentPageHaveAccessibleNames(): void
     {
         $html = HistoryGridRenderer::render(

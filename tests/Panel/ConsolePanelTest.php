@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Tests\Panel;
 
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Helper\Trace;
 use PHPForge\Debug\Storage\{HydrationException, RequestSummary};
 use PHPForge\Debug\Toolbar\ToolbarItem;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use Yii3\Debug\Panel\Console\{ConsoleRenderer, ConsoleSnapshot};
+use PHPForge\Debug\Panel\Console\{ConsoleRenderer, ConsoleSnapshot};
 use Yii3\Debug\Panel\ConsolePanel;
 use Yii3\Debug\Tests\Support\HelperFactory;
 
@@ -143,6 +144,7 @@ final class ConsolePanelTest extends TestCase
                 $exitCode,
                 $exception,
                 '/app',
+                new CapturePolicy(),
             )->jsonSerialize(),
         );
     }

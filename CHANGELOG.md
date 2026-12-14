@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - feat: capture console commands in the built-in panel; update `debug-core` and `ui-awesome` for PHP `8.6`.
 - fix: redact server header copies, confine mail files, retain log data only while capturing, harden console and mail lifecycle, fix navigator links.
 - fix!: deny debugger access and capture for an empty IP allowlist.
+- fix!: list `CONSOLE`-verb web requests as web requests, redact console exceptions with the host policy; share helpers with `debug-core`.
 
 ## 0.1.3 December 4, 2026
 

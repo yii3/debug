@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Yii3\Debug\Search;
 
 use PHPForge\Debug\Data\{FilterEngine, FilterPrefix, QueryInput};
+use PHPForge\Debug\Panel\Console\ConsoleColumn;
 use PHPForge\Debug\View\History\HistoryRow;
-use Yii3\Debug\Panel\Console\ConsoleColumn;
 
 use function array_filter;
 
