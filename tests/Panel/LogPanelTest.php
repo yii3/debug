@@ -345,9 +345,9 @@ final class LogPanelTest extends TestCase
             'Captured trace lines must be escaped before trusted renderer composition.',
         );
         self::assertStringContainsString(
-            'href="ide://open?url=file:///tmp/&lt;trace&gt;.php&amp;line=12"',
+            'href="ide://open?url=file:///tmp/%3Ctrace%3E.php&amp;line=12"',
             $html,
-            'Captured source locations must use the same IDE deep links as the Yii2 Logs panel.',
+            'The IDE link must percent-encode the file path.',
         );
         self::assertStringNotContainsString(
             '<script>alert(1)</script>',
