@@ -539,9 +539,9 @@ a fatal error and `0` otherwise. A process killed by a signal the console applic
 
 The Console panel stores the exception class, message, origin, and stack frames, but not the stack-trace text PHP
 renders, because that text repeats call arguments such as a rejected option value. An exception message is stored as
-thrown, apart from `key=value` fragments whose key is sensitive by default. That redaction covers the Console panel and
-the rebuilt command line only: the application's console error listener logs the message unredacted into Logs. See
-[Redaction scope](#redaction-scope).
+thrown, apart from `key=value` fragments whose key the capture policy treats as sensitive. That redaction covers the
+Console panel and the rebuilt command line only: the application's console error listener logs the message unredacted
+into Logs. See [Redaction scope](#redaction-scope).
 
 Console captures share `storage.path` and `historySize` with the HTTP captures, so frequent commands rotate requests out
 of History. Run the commands as the user the Web server runs as, or adjust `storage.dirMode` and `storage.fileMode`,

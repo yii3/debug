@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Tests\Action;
 
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Helper\Trace;
 use PHPForge\Debug\Storage\{DebugSnapshot, PanelFailure, RequestSummary, SnapshotStore};
+use PHPForge\Debug\Panel\Console\ConsoleSnapshot;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Yii3\Debug\Action\ConfigAction;
 use Yii3\Debug\ConfigDataFactory;
-use Yii3\Debug\Panel\Console\ConsoleSnapshot;
 use Yii3\Debug\Panel\{ConsolePanel, RequestPanel};
 use Yii3\Debug\Tests\Support\{HelperFactory, TemporaryDirectory};
 use Yii3\Debug\Web\DebugPageRenderer;
@@ -96,6 +97,20 @@ final class ConsoleCaptureViewTest extends TestCase
         );
     }
 
+    public function testSidebarShowsACommandLineWithoutScriptNameVerbatim(): void
+    {
+        $response = $this->action($this->store('app:sync --force'))(
+            HelperFactory::createRequest('GET', '/debug/view?tag=command-1&panel=auto'),
+        );
+
+        self::assertStringContainsString(
+            '<span class="yii-debug-snapshot-url" title="app:sync --force" data-snapshot-field="url">'
+            . 'app:sync --force</span>',
+            (string) $response->getBody(),
+            'Command line must not be read as a URL with an app: scheme.',
+        );
+    }
+
     protected function setUp(): void
     {
         $this->root = TemporaryDirectory::create('yii3-debug-command-view-');
@@ -136,14 +151,14 @@ final class ConsoleCaptureViewTest extends TestCase
         );
     }
 
-    private function store(): SnapshotStore
+    private function store(string $commandLine = 'yii app:sync'): SnapshotStore
     {
         $store = new SnapshotStore("{$this->root}/snapshots", 0o700, 0o600);
 
         foreach (['command-2', 'command-1'] as $tag) {
             $store->writeSnapshot(
                 new DebugSnapshot(
-                    self::summary($tag),
+                    self::summary($tag, $commandLine),
                     [
                         'console' => ConsoleSnapshot::capture(
                             'app:sync',
@@ -154,6 +169,7 @@ final class ConsoleCaptureViewTest extends TestCase
                             0,
                             null,
                             '/app',
+                            new CapturePolicy(),
                         )->jsonSerialize(),
                     ],
                     [],
@@ -165,10 +181,10 @@ final class ConsoleCaptureViewTest extends TestCase
         return $store;
     }
 
-    private static function summary(string $tag): RequestSummary
+    private static function summary(string $tag, string $commandLine = 'yii app:sync'): RequestSummary
     {
         return RequestSummary::create($tag)
-            ->withRequest('yii app:sync', 'CONSOLE', 'developer', 1_725_000_756.0)
+            ->withRequest($commandLine, 'CONSOLE', 'developer', 1_725_000_756.0)
             ->withProfiling(0.009, 1_145_324);
     }
 }

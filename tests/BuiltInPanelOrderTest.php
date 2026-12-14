@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Tests;
 
+use PHPForge\Debug\Capture\CapturePolicy;
 use PHPForge\Debug\Helper\Trace;
 use PHPForge\Debug\Panel\Asset\{AssetBundleRow, AssetSnapshot};
 use PHPForge\Debug\Panel\Dump\DumpSnapshot;
@@ -14,9 +15,9 @@ use PHPForge\Debug\Panel\Profile\ProfilingSnapshot;
 use PHPForge\Debug\Panel\Request\RequestSnapshot;
 use PHPForge\Debug\Panel\User\UserSnapshot;
 use PHPForge\Debug\Storage\{DebugSnapshot, RequestSummary, SnapshotStore};
+use PHPForge\Debug\Panel\Console\ConsoleSnapshot;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
-use Yii3\Debug\Panel\Console\ConsoleSnapshot;
 use Yii3\Debug\{ConfigDataFactory, ExtensionRegistry, ToolbarDataFactory};
 use Yii3\Debug\Db\DbExplain;
 use Yii3\Debug\Panel\{
@@ -172,8 +173,17 @@ final class BuiltInPanelOrderTest extends TestCase
                         null,
                     )
                 )->jsonSerialize(),
-                'console' => ConsoleSnapshot::capture('app:sync', 'yii app:sync', 'App\\Command\\Sync', [], [], 0, null, '/app')
-                    ->jsonSerialize(),
+                'console' => ConsoleSnapshot::capture(
+                    'app:sync',
+                    'yii app:sync',
+                    'App\\Command\\Sync',
+                    [],
+                    [],
+                    0,
+                    null,
+                    '/app',
+                    new CapturePolicy(),
+                )->jsonSerialize(),
                 'db' => DatabaseFixture::snapshot()->jsonSerialize(),
                 'dump' => DumpSnapshot::capture([['<pre>42</pre>', 8, 'application', 1.0, []]])->jsonSerialize(),
                 'event' => (

@@ -9,9 +9,7 @@ use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 use Throwable;
 use Yii3\Debug\Capture\DeferredCapture;
 use Yii3\Debug\Web\{DebugRequestHandler, DebugUrlGenerator};
-use Yiisoft\NetworkUtilities\{IpHelper, IpRanges};
-
-use function is_string;
+use Yiisoft\NetworkUtilities\IpRanges;
 
 /**
  * Serves the debugger endpoints under the configured route prefix and passes every other request through.
@@ -73,24 +71,8 @@ final readonly class DebugRouteMiddleware implements MiddlewareInterface
             return $handler->handle($request);
         }
 
-        return $this->isAllowed($request)
+        return ClientAddress::isAllowed($request, $this->allowedIpRanges)
             ? $this->debugRequestHandler->handle($request)
             : $this->debugRequestHandler->forbidden();
-    }
-
-    /**
-     * Returns whether the client address may reach the debugger.
-     *
-     * @param ServerRequestInterface $request Request reaching the middleware.
-     *
-     * @return bool `true` when the client address falls in an allowed range; `false` otherwise.
-     */
-    private function isAllowed(ServerRequestInterface $request): bool
-    {
-        $clientIp = $request->getServerParams()['REMOTE_ADDR'] ?? null;
-
-        return is_string($clientIp)
-            && IpHelper::isIp($clientIp)
-            && $this->allowedIpRanges->isAllowed($clientIp);
     }
 }

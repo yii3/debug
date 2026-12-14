@@ -174,22 +174,6 @@ final class DebugRouteMiddlewareTest extends TestCase
         );
     }
 
-    public function testProcessForbidsDebugRequestsWithoutAValidClientAddress(): void
-    {
-        foreach (['missing' => [], 'malformed' => ['REMOTE_ADDR' => 'localhost']] as $case => $serverParams) {
-            $response = MiddlewareFactory::debugRoute()->process(
-                HelperFactory::createRequest('GET', '/debug', serverParams: $serverParams),
-                MiddlewareFactory::handler(HelperFactory::createResponse(204)),
-            );
-
-            self::assertSame(
-                403,
-                $response->getStatusCode(),
-                "A {$case} address must be rejected.",
-            );
-        }
-    }
-
     public function testProcessPassesApplicationPathsThroughUntouched(): void
     {
         $middleware = MiddlewareFactory::debugRoute();

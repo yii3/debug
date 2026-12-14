@@ -443,7 +443,7 @@ final readonly class ProfilingPanel implements ToolbarPanelProviderInterface, To
         $duration = $profiling->time * 1000;
 
         if ($start <= 0.0 || $duration <= 0.0 || $profiling->memory <= 0) {
-            return self::renderTimelineUnavailable();
+            return TimelineRenderer::renderUnavailable();
         }
 
         $spans = TimelineGeometry::spans($rows, $start, $duration);
@@ -460,20 +460,6 @@ final readonly class ProfilingPanel implements ToolbarPanelProviderInterface, To
             TimelineGeometry::rulers($duration, 4),
             $memorySvg,
             $profiling->memory,
-        );
-    }
-
-    /**
-     * Renders the card shown when the capture carries no usable Timeline geometry.
-     *
-     * @return string Empty-state card shown when the capture carries no usable Timeline geometry.
-     */
-    private static function renderTimelineUnavailable(): string
-    {
-        return EmptyState::card(
-            ProfileMessage::TIMELINE_UNAVAILABLE_HEADLINE->value,
-            P::tag()->content(ProfileMessage::TIMELINE_UNAVAILABLE_EXPLANATION),
-            P::tag()->content(ProfileMessage::TIMELINE_UNAVAILABLE_DETAILS),
         );
     }
 

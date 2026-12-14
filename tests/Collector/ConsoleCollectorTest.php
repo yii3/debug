@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Yii3\Debug\Tests\Collector;
 
+use PHPForge\Debug\Capture\CapturePolicy;
+use PHPForge\Debug\Panel\Console\ConsoleSnapshot;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Yii3\Debug\Collector\ConsoleCollector;
 use Yii3\Debug\Console\CommandInvocation;
-use Yii3\Debug\Panel\Console\ConsoleSnapshot;
 
 /**
  * Unit tests for {@see ConsoleCollector} recording the command, its exception, and its exit code while started.
@@ -92,6 +93,29 @@ final class ConsoleCollectorTest extends TestCase
         self::assertNull(
             $collector->capture(),
             'A stopped collector must ignore the command.',
+        );
+    }
+
+    public function testCaptureRedactsExceptionMessagesWithThePolicy(): void
+    {
+        $collector = new ConsoleCollector(new CapturePolicy(['pin']));
+
+        $collector->startup();
+        $collector->collectCommand(self::invocation());
+        $collector->collectError(new RuntimeException('Import failed: pin=1234', 0, new RuntimeException('pin=5678')));
+
+        $exception = ConsoleSnapshot::fromArray($collector->capture())->exception;
+
+        self::assertSame(
+            [
+                'Import failed: pin=[redacted]',
+                'pin=[redacted]',
+            ],
+            [
+                $exception?->getMessage(),
+                $exception?->getPrevious()?->getMessage(),
+            ],
+            'Policy keys must be redacted at every level of the chain.',
         );
     }
 
