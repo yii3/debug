@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 0.1.4 Under development
+## 0.2.0 Under development
 
 - feat: capture console commands in the built-in panel; update `debug-core` and `ui-awesome` for PHP `8.6`.
 - fix: redact server header copies, confine mail files, retain log data only while capturing, harden console and mail lifecycle, fix navigator links.
+- fix!: deny debugger access and capture for an empty IP allowlist.
 
 ## 0.1.3 December 4, 2026
 

@@ -25,7 +25,6 @@ return [
             'skipCommands' => ConsoleCapture::DEFAULT_SKIP_COMMANDS,
         ],
         'panels' => [],
-        'allowedIPs' => ['127.0.0.1', '::1'],
         'historySize' => 50,
         'routePrefix' => '/debug',
         'storage' => [
